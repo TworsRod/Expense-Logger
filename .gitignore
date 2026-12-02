@@ -1,0 +1,11 @@
+# Never commit anything like these
+*.json
+!manifest.webmanifest
+*.gs
+*.env
+.env*
+*.key
+*.pem
+*.csv
+*.pdf
+*.xlsx
