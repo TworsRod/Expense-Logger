@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Expenses">
 <meta name="theme-color" content="#0f1117">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-g6u4yhZzjULbd4Lk1Y7bbxJxvwsV4P484DnRynJYOBY=' 'sha256-iakRN2Wx/ApkTWuLw0feyn//kEh1mDwMJyTVK03M3KI='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AOi73EbSoFyzEaN4I6mcNljEZ+59c8G4A29SFgGky8I=' 'sha256-/bINmjyXXgdtKUQz3gwLNw2LaBy+IToxA9UyKyBIILo='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -365,6 +365,8 @@
   .bd-foot { text-align: center; margin: 6px 0 0; font-size: 14px; }
   .bd-foot a { color: var(--navy); }
   .bd-msg { text-align: center; color: var(--muted); padding: 40px 10px; font-size: 15px; }
+  .bd-msg .retry { display: block; margin: 14px auto 0; background: var(--raise); color: var(--text); }
+  .trip-sum small { display: block; margin-top: 6px; font-size: 13px; color: var(--muted); }
   .month-list { list-style: none; margin: 0; padding: 0; }
   .month-list button { display: flex; justify-content: space-between; width: 100%; padding: 13px 4px; border-top: 1px solid var(--line); font-size: 16px; text-align: left; }
   .month-list li:first-child button { border-top: 0; }
@@ -650,6 +652,14 @@
   #elSetup textarea { width: 100%; min-height: 96px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 12px; font: 15px/1.4 -apple-system, system-ui, sans-serif; resize: none; }
   #elSetup button { margin-top: 12px; width: 100%; padding: 14px; border: 0; border-radius: 14px; background: var(--accent); color: #fff; font: 600 16px -apple-system, system-ui, sans-serif; }
   #elSetup button:active { background: var(--accent-press); }
+  #elSetup .el-help { font-size: 14px; }
+  #elSetup .el-help b { color: var(--text); font-weight: 600; }
+  #elSetup .el-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+  #elSetup button.el-alt { width: auto; margin: 0; padding: 10px 18px; background: var(--raise); color: var(--text); font-size: 15px; }
+  #elSetup button.el-alt:active { background: var(--line); }
+  #elSetup .el-hint { font-size: 14px; color: var(--muted); }
+  #elSetup .el-hint.ok { color: var(--good); }
+  #elSetup button:disabled { opacity: .4; }
   #elSetup .err { color: var(--bad); min-height: 20px; margin: 10px 0 0; font-size: 14px; }
 </style>
 </head>
@@ -926,8 +936,10 @@
 
 <div id="elSetup"><h1>Connect your sheet</h1>
 <p>Paste your app link once. It stays on this phone and goes nowhere except Google.</p>
-<textarea id="elLink" placeholder="https://script.google.com/macros/s/…/exec?key=…" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
-<div class="err" id="elErr"></div><button id="elSave">Save</button></div>
+<p class="el-help">It's the long link from your setup guide, the one that ends in <b>?key=</b> and some letters. Copy it, then tap Paste.</p>
+<textarea id="elLink" placeholder="https://script.google.com/macros/s/…/exec?key=…" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="App link"></textarea>
+<div class="el-row"><button type="button" id="elPaste" class="el-alt">Paste</button><div class="el-hint" id="elHint" role="status" aria-live="polite"></div></div>
+<div class="err" id="elErr" role="alert"></div><button id="elSave" disabled>Save</button></div>
 <script type="text/plain" id="elApp">
   const TM = { js: Math.round(performance.now()), open: true };   // v6.10 timing: ms since this page frame started, when its script began
   const KEY = EL.key;
@@ -1395,7 +1407,7 @@
         (r.wait ? (r.error ? ic('alert') + 'Couldn\'t send. Tap to see why' : ic('clock') + 'Waiting for signal') : esc(r.cat)) +
         '</div></div><div class="a">' + money(r.amount) + '</div></div></li>';
     });
-    $('recent').innerHTML = list.length ? h : '<li class="none">Nothing logged this month yet.</li>';
+    $('recent').innerHTML = list.length ? h : '<li class="none">Nothing logged this month yet. Type an amount, pick a category, then Add.</li>';
     $('more').hidden = list.length <= 8;
     $('more').textContent = S.showAll ? 'Show less' : 'Show all ' + list.length;
   }
@@ -1515,8 +1527,14 @@
     return navigator.onLine === false || /network|connection|HTTP 0|failed to fetch|timed? ?out|load failed/i.test(m);
   }
   function errText(err) {
-    const m = (err && err.message) || String(err || 'Something went wrong');
-    return m.replace(/^Exception:\s*/, '').replace(/^Error:\s*/, '');
+    const m = ((err && err.message) || String(err || 'Something went wrong')).replace(/^Exception:\s*/, '').replace(/^Error:\s*/, '');
+    if (/^HTTP 5\d\d|unexpected|^HTTP 4\d\d/i.test(m)) return 'Google had a hiccup. Try again in a moment.';
+    if (/timed? ?out/i.test(m)) return 'Google took too long. Try again.';
+    return m;
+  }
+  // An error that stands in for a screen gets a Try again button
+  function failBox(msg, what) {
+    return '<div class="bd-msg">' + esc(msg) + '<button class="btn small retry" data-retry="' + what + '">Try again</button></div>';
   }
   function setState(st) {
     S.state = st; save(st); syncFx(st.currency); syncTrip(st.trip);
@@ -2199,7 +2217,7 @@
     $('bdPdf').hidden = !d;
     body.classList.toggle('stale', !!(S.bd.loading && d));
     if (!d) {
-      body.innerHTML = '<div class="bd-msg">' + esc(S.bd.err || 'Loading ' + (key !== null ? keyLabel(key) : '') + '…') + '</div>';
+      body.innerHTML = S.bd.err ? failBox(S.bd.err, 'bd') : '<div class="bd-msg">Loading ' + (key !== null ? esc(keyLabel(key)) : '') + '…</div>';
       return;
     }
     const e = d.expense, inc = d.income, prev = d.prev;
@@ -2623,7 +2641,7 @@
   }
   function renderTidy() {
     const t = S.tidy, d = t.data;
-    if (!d) { $('tidyBody').innerHTML = '<div class="bd-msg">' + esc(t.err || 'Checking your months…') + '</div>'; return; }
+    if (!d) { $('tidyBody').innerHTML = t.err ? failBox(t.err, 'tidy') : '<div class="bd-msg">Checking your months…</div>'; return; }
     let h = '<h4>Dates</h4>';
     if (!d.dates.length) h += '<p class="note">Every date is in its own month.</p>';
     else {
@@ -2755,7 +2773,7 @@
   }
   function renderSearch() {
     const r = S.search.res, body = $('searchBody');
-    if (S.search.err) { body.innerHTML = '<div class="bd-msg">' + esc(S.search.err) + '</div>'; return; }
+    if (S.search.err) { body.innerHTML = failBox(S.search.err, 'search'); return; }
     if (!r) { body.innerHTML = '<div class="bd-msg">Searching…</div>'; return; }
     let h = '';
     if (!r.query.trim() && !r.filtered) {
@@ -2767,6 +2785,12 @@
       h += '<div class="res-sum"><div class="res-top"><b>' + money(r.total) + '</b>' + (r.count ? '<button class="res-exp" id="sExport">Export</button>' : '') + '</div><span>' +
         r.count + (r.count === 1 ? ' entry' : ' entries') + ' over ' + r.months.length +
         (r.months.length === 1 ? ' month' : ' months') + (r.income ? ', plus ' + money(r.income) + ' income' : '') + '</span>';
+      if (r.trip) {
+        const t = r.trip;
+        h += '<div class="trip-sum"><small>#' + esc(t.tag) + ', ' + esc(shortDate(t.first)) + (t.first !== t.last ? ' to ' + esc(shortDate(t.last)) : '') + ', ' +
+          t.days + (t.days === 1 ? ' day' : ' days') + '</small><small>' + money(t.perDay) + ' a day on average</small>' +
+          (t.fx.length ? '<small>In local money: ' + t.fx.map(f => esc(f.code) + ' ' + f.amount.toLocaleString('en-GB', { maximumFractionDigits: 2 })).join(', ') + '</small>' : '') + '</div>';
+      }
       const cats = Object.keys(r.cats).sort((a, b) => r.cats[b] - r.cats[a]);
       if (cats.length > 1) h += '<div class="res-cats">' + cats.map(c => '<span>' + esc(c) + ' ' + money(r.cats[c], true) + '</span>').join('') + '</div>';
       h += '</div>';
@@ -2827,7 +2851,7 @@
     $('bdNext').disabled = !(i >= 0 && i < ys.length - 1);
     $('bdPdf').hidden = !d;
     body.classList.toggle('stale', !!(S.bd.loading && d));
-    if (!d) { body.innerHTML = '<div class="bd-msg">' + esc(S.bd.err || 'Loading ' + S.bd.year + '…') + '</div>'; return; }
+    if (!d) { body.innerHTML = S.bd.err ? failBox(S.bd.err, 'bd') : '<div class="bd-msg">Loading ' + S.bd.year + '…</div>'; return; }
     const n = d.months.filter(m => m.spent > 0).length || 1;
     const left = round2(d.planned - d.spent);
     let h = '<div class="card bd-card"><div class="bd-label">Spent in ' + d.year + '</div><div class="hero">' + money(d.spent) + '</div>' +
@@ -2977,7 +3001,7 @@
     $('bdNext').disabled = w >= thisWeek;
     $('bdPdf').hidden = true;
     body.classList.toggle('stale', !!(S.bd.loading && d));
-    if (!d) { body.innerHTML = '<div class="bd-msg">' + esc(S.bd.err || 'Loading ' + weekLabel(w) + '…') + '</div>'; return; }
+    if (!d) { body.innerHTML = S.bd.err ? failBox(S.bd.err, 'bd') : '<div class="bd-msg">Loading ' + esc(weekLabel(w)) + '…</div>'; return; }
     const isThis = w === thisWeek;
     const elapsed = isThis ? d.days.filter(x => x.iso <= d.today).length : 7;
     const left = round2(d.planned - d.actual);
@@ -3211,6 +3235,12 @@
   $('bdSearch').addEventListener('click', openSearch);
   $('q').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 450); });
   $('q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(searchTimer); runSearch(); e.target.blur(); } });
+  document.addEventListener('click', e => {
+    const r = e.target.closest && e.target.closest('[data-retry]');
+    if (!r || !e.isTrusted) return;
+    const w = r.dataset.retry;
+    if (w === 'search') runSearch(); else if (w === 'tidy') loadTidy(); else refreshBd();
+  });
   $('searchBody').addEventListener('click', e => {
     const t = e.target.closest('[data-q]');
     if (t) { $('q').value = t.dataset.q; runSearch(); return; }
@@ -3594,7 +3624,21 @@
   function showSetup(msg) {
     var box = document.getElementById('elSetup'); box.style.display = 'block';
     document.getElementById('elErr').textContent = msg || '';
-    document.getElementById('elSave').onclick = function () {
+    var link = document.getElementById('elLink'), hint = document.getElementById('elHint'), save = document.getElementById('elSave');
+    function check() {
+      var t = link.value.trim();
+      save.disabled = !parse(t);
+      hint.className = 'el-hint' + (parse(t) ? ' ok' : '');
+      hint.textContent = !t ? '' : parse(t) ? 'Looks right' : 'Not quite. It should start with https://script.google.com and end with ?key=…';
+      if (t) document.getElementById('elErr').textContent = '';
+    }
+    link.oninput = check;
+    document.getElementById('elPaste').onclick = function () {
+      if (!navigator.clipboard || !navigator.clipboard.readText) { hint.textContent = 'Press and hold in the box, then tap Paste.'; link.focus(); return; }
+      navigator.clipboard.readText().then(function (t) { link.value = t; check(); }, function () { hint.textContent = 'Press and hold in the box, then tap Paste.'; link.focus(); });
+    };
+    check();
+    save.onclick = function () {
       var v = parse(document.getElementById('elLink').value);
       if (!v) { document.getElementById('elErr').textContent = 'That doesn’t look like your app link.'; return; }
       try { localStorage.setItem(STORE, JSON.stringify(v)); } catch (e) { document.getElementById('elErr').textContent = 'This phone wouldn’t save it.'; return; }
