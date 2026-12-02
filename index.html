@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Expenses">
 <meta name="theme-color" content="#0f1117">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-g6u4yhZzjULbd4Lk1Y7bbxJxvwsV4P484DnRynJYOBY=' 'sha256-Y1Nk1OyLdL9OH96SPuMbmKRjEdvNDRD/wUxO/TOn4t4='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -215,6 +215,8 @@
     background: rgba(0,0,0,.62); opacity: 0; pointer-events: none; transition: opacity .2s;
   }
   .sheet-wrap.open { opacity: 1; pointer-events: auto; }
+  /* v6.12: a closed sheet is out of reach for VoiceOver and the keyboard too, not just see-through (the delay lets the fade finish) */
+  .sheet-wrap:not(.open) { visibility: hidden; transition: opacity .2s, visibility 0s .2s; }
   .sheet {
     width: 100%; max-width: 480px; max-height: 88vh; overflow-y: auto; background: var(--card);
     border-radius: 24px 24px 0 0; padding: 12px 16px 26px; transform: translateY(100%);
@@ -446,6 +448,13 @@
   .iou-row button::after { inset: -6px -4px; }
   .card-h > button::after, .card-h .cr-r button::after { inset: -11px -4px; }
   .pick::after { inset: -4px -3px; }
+  /* v6.12: the rest of the small controls reach 44pt too (Apple's minimum), still without moving anything */
+  .icon-btn, .seg button, .x, .tabs button { position: relative; }
+  .icon-btn::after, .seg button::after, .x::after, .tabs button::after { content: ""; position: absolute; }
+  .icon-btn::after { inset: -4px; }
+  .seg button::after { inset: -7px -2px; }
+  .x::after { inset: -7px; }
+  .tabs button::after { inset: -9px -2px; }
   /* the chip rows scroll sideways, which would clip the taller tap area, so they get 4px of room above and below
      (taken back from the margins, so nothing moves) */
   .picks { padding: 4px 0; margin-top: 3px; margin-bottom: -4px; min-height: 38px; }
@@ -616,7 +625,7 @@
 
   /* v6.7: logging streak chip */
   .streak { position: absolute; left: 2px; top: 0; z-index: 1; display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 8px 0 6px; border-radius: 999px; background: var(--card); color: var(--warn); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .streak::after { content: ""; position: absolute; inset: -8px -5px; }
+  .streak::after { content: ""; position: absolute; inset: -11px -5px; }
   .streak .i { width: 14px; height: 14px; }
   .streak.idle { color: var(--muted); }
   .streak.pressed { background: var(--op-press); }
@@ -1008,7 +1017,7 @@
   function dayName(iso) { const d = parseIso(iso); return d ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : iso; }
   function shortMonth(label) { const k = keyOfLabel(label); return k === null ? label : MONTHS[k % 12].slice(0, 3) + ' ' + Math.floor(k / 12); }
   function ord(n) { const v = n % 100; return n + (v >= 11 && v <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'); }
-  function spreadParts(total, n) { const per = Math.floor(total / n * 100) / 100; return { per: per, last: round2(total - per * (n - 1)) }; }
+  function spreadParts(total, n) { const c = Math.round(total * 100), per = Math.floor(c / n); return { per: per / 100, last: round2((c - per * (n - 1)) / 100) }; }
   function uid() {
     try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
     return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -1396,6 +1405,7 @@
     if (!r) return;
     if (!btn.classList.contains('confirm')) { btn.classList.add('confirm'); btn.textContent = 'Confirm'; haptic(3); return; }
     if (r.wait) {
+      if (inflight[r.cid]) { toast('Already sending. Delete it once it shows.', 'info'); closeSwipe(); return; }
       const gone = queue().filter(x => x.cid === r.cid);
       setQueue(queue().filter(x => x.cid !== r.cid)); renderAll();
       toast('Removed from the waiting list.', 'info', { label: 'Undo', fn: () => { hideToast(); setQueue(queue().concat(gone)); renderAll(); } }); return;
@@ -1531,7 +1541,7 @@
     const fin = ok => { if (typeof done === 'function') done(ok); };
     if (syncing) { syncing.then(fin); return; }
     const q = queue().filter(x => !x.error && !inflight[x.cid]).slice(0, 25);
-    if (!force && !q.length && Date.now() - lastSync < 60000) { fin(true); return; }
+    if (!force && !q.length && Date.now() - lastSync < 60000) { renderBudget(); fin(true); return; }   // redraw, so an Offline label from a brief drop clears
     renderBudget('Syncing…');
     const backup = backupDue();
     flushing = q.length > 0; if (flushing) renderPending();
@@ -1549,7 +1559,7 @@
         syncing = null; flushing = false;
         if (q.length) renderPending();
         fin(ok);
-        if (ok && queue().some(x => !x.error && !inflight[x.cid])) load(null, true);   // more than 25 were waiting
+        if (ok && q.length === 25 && queue().some(x => !x.error && !inflight[x.cid])) load(null, true);   // more than 25 were waiting
         return ok;
       });
   }
@@ -3434,6 +3444,10 @@
   $('rate').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
   $('rateMode').addEventListener('click', () => { if (S.fx.custom) { setFx(S.fx.code, null); renderFx(); renderSubmit(); } else retryRate(false); });
 
+  document.querySelectorAll('.sheet').forEach(sh => {   // v6.12: tell VoiceOver these are pop-ups, named by their heading
+    sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true');
+    const h = sh.querySelector('h2, h3'); if (h) { if (!h.id) h.id = sh.parentNode.id + 'Title'; sh.setAttribute('aria-labelledby', h.id); }
+  });
   document.querySelectorAll('.sheet-wrap').forEach(w => w.addEventListener('click', e => {
     if (e.target === w || e.target.closest('[data-close]')) w.classList.remove('open');
   }));
@@ -3492,6 +3506,7 @@
   $('ceDone').addEventListener('click', saveChips);
   $('pendList').addEventListener('click', e => {
     const b = e.target.closest('button[data-cid]'); if (!b) return;
+    if (inflight[b.dataset.cid]) { toast('Already sending. Delete it once it shows.', 'info'); return; }
     setQueue(queue().filter(x => x.cid !== b.dataset.cid)); renderAll();
     if (queue().length) openPend(); else closeSheets();
     toast('Removed from the waiting list.', 'info');
@@ -3526,6 +3541,7 @@
 </script>
 <script>// Runs before the app. Keeps the Apps Script link on this phone and turns app calls into fetches.
 (function () {
+  if (window.top !== window.self) { document.documentElement.style.display = 'none'; return; }   // not to be shown inside another page
   var STORE = 'expense-logger-link-v1';
   var EL = window.EL = { url: '', key: '' };
   function read() {
