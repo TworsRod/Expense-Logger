@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Expenses">
 <meta name="theme-color" content="#0f1117">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-g6u4yhZzjULbd4Lk1Y7bbxJxvwsV4P484DnRynJYOBY=' 'sha256-Y1Nk1OyLdL9OH96SPuMbmKRjEdvNDRD/wUxO/TOn4t4='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-g6u4yhZzjULbd4Lk1Y7bbxJxvwsV4P484DnRynJYOBY=' 'sha256-iakRN2Wx/ApkTWuLw0feyn//kEh1mDwMJyTVK03M3KI='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -17,9 +17,9 @@
   :root {
     color-scheme: dark;
     --bg: #0f1117; --card: #181b23; --raise: #222631; --text: #eceef3; --muted: #8c92a3; --line: #282c37;
-    --accent: #4d6bfe; --accent-press: #3d58dd; --accent-ink: #a3b3ff; --accent-soft: rgba(77,107,254,.17);
+    --accent: #4560f0; --accent-press: #3650d8; --accent-ink: #a3b3ff; --accent-soft: rgba(69,96,240,.17);
     --navy: var(--accent-ink); --blue: var(--accent); --blue-soft: #1e2542;
-    --good: #3fcf8e; --bad: #ff7468; --crit: #f0554a; --warn: #f4b740; --warn-soft: rgba(244,183,64,.13); --bad-soft: rgba(255,116,104,.13);
+    --good: #3fcf8e; --bad: #ff7468; --crit: #d23f3f; --warn: #f4b740; --warn-soft: rgba(244,183,64,.13); --bad-soft: rgba(255,116,104,.13);
     --grid: #232733; --axis: #3d4250; --prev: #5b6070;
     --key: #1d2029; --key-press: #353a48; --op-press: #2a2f3c; --chip: #232733; --chip-press: #363c4b;
     --tile-on: var(--accent); --shadow: none; --teal: #36c2a5;
@@ -331,6 +331,13 @@
   .tabs { display: flex; background: var(--bg); border-radius: 999px; padding: 3px; }
   .tabs button { font-size: 13px; font-weight: 600; padding: 5px 11px; border-radius: 999px; color: var(--muted); }
   .tabs button.on { background: var(--raise); color: var(--text); }
+  .bal { display: block; width: 100%; height: auto; margin: 4px 0 6px; }
+  .cm-wrap { overflow-x: auto; }
+  .cm { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .cm th { color: var(--muted); font-weight: 500; text-align: right; padding: 2px 0 6px 6px; }
+  .cm td { text-align: right; padding: 6px 0 6px 6px; border-top: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .cm td:first-child { text-align: left; color: var(--text); padding-left: 0; font-size: 13px; }
+  .cm td.hi { color: var(--accent-ink); font-weight: 650; }
   .top-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 15px; }
   .top-row:first-child { border-top: 0; }
   .top-row small { color: var(--muted); font-size: 12px; margin-left: 4px; }
@@ -1275,6 +1282,7 @@
     const e = cleanExpr();
     const box = $('amount');
     let line = '';
+    const trail = S.expr && /[+\-*]$/.test(S.expr) ? pretty(S.expr.slice(-1)) : '';
     const sym = curInfo(S.fx.code).symbol;
     box.querySelector('.cur').textContent = sym;
     $('pad').querySelector('[data-k="00"]').textContent = zeros();
@@ -1282,11 +1290,12 @@
       setAmt(tillFixed('0'));
     } else if (hasOps() || S.pp || splitActive()) {
       setAmt(fmtCur(S.fx.code, amountValue()).slice(sym.length));
-      line = pretty(shownExpr() || '0') + (S.pp ? '  ++' : '');
+      line = pretty(shownExpr() || '0') + trail + (S.pp ? '  ++' : '');
       if (splitActive()) line += S.split.mode === 'even' ? '  ÷ ' + (S.split.people.length + 1) + ' people'
         : splitOthers().filter(x => x.amount > 0).map(x => ' − ' + group(x.amount.toFixed(dp()))).join('');
     } else {
       setAmt(group(shownExpr()));
+      if (trail) line = pretty(shownExpr()) + trail;   // a lone + − × shows right away, before the next digit
     }
     box.classList.toggle('empty', !S.expr);
     $('expr').textContent = line;
@@ -2825,6 +2834,7 @@
       '<span><i class="sw" style="border-top-width:8px;border-color:var(--teal);width:10px"></i>Income</span>' +
       '<span><i class="sw" style="border-top-width:8px;border-color:var(--crit);width:10px"></i>Over budget</span><span><i class="sw" style="border-color:var(--text)"></i>Budget</span></div>' +
       '<div class="chart" id="yearChart" role="img" aria-label="Income and spending per month in ' + d.year + '"></div></div>';
+    h += balanceCard(d) + monthCatsCard(d);
     const total = d.spent || 1;
     const cats = d.cats.filter(c => c.actual > 0).sort((a, b) => b.actual - a.actual);
     h += '<div class="card bd-card"><div class="card-h"><h3>By category</h3></div>' + (cats.length ? cats.map(c => {
@@ -2856,6 +2866,30 @@
     S.bd.big = big;
     body.innerHTML = h;
     drawYear();
+  }
+  /* v6.12: where the balance stood at the end of each month (needs the script's newer answer; older kept copies just skip it) */
+  function balanceCard(d) {
+    const ms = d.months.filter(m => typeof m.end === 'number');
+    if (ms.length < 2) return '';
+    const W = 300, H = 84, lo = Math.min(...ms.map(m => m.end)), hi = Math.max(...ms.map(m => m.end)), span = hi - lo || 1;
+    const x = i => 12 + i / (ms.length - 1) * (W - 24), y = v => 10 + (1 - (v - lo) / span) * (H - 24);
+    const pts = ms.map((m, i) => x(i).toFixed(1) + ',' + y(m.end).toFixed(1));
+    const svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="bal" role="img" aria-label="Balance at the end of each month, from ' + money(ms[0].end) + ' to ' + money(ms[ms.length - 1].end) + '">' +
+      '<polyline points="' + pts.join(' ') + '" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>' +
+      ms.map((m, i) => '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(m.end).toFixed(1) + '" r="3" fill="var(--blue)"/>').join('') + '</svg>';
+    return '<div class="card bd-card"><div class="card-h"><h3>Balance</h3></div>' + svg +
+      '<div class="trend-vals">' + ms.map(m => '<span>' + MONTHS[m.key % 12].slice(0, 3) + '<b>' + money(m.end, true) + '</b></span>').join('') + '</div></div>';
+  }
+  /* v6.12: each category month by month, the biggest month in each row picked out, so a category creeping up shows */
+  function monthCatsCard(d) {
+    const ms = d.months.slice(-6), off = d.months.length - ms.length;
+    const rows = d.cats.filter(c => c.by && c.actual > 0).sort((a, b) => b.actual - a.actual);
+    if (ms.length < 2 || !rows.length) return '';
+    return '<div class="card bd-card"><div class="card-h"><h3>Categories by month</h3></div><div class="cm-wrap"><table class="cm"><tr><th></th>' +
+      ms.map(m => '<th>' + MONTHS[m.key % 12].slice(0, 3) + '</th>').join('') + '</tr>' +
+      rows.map(c => { const v = ms.map((m, i) => c.by[off + i] || 0), top = Math.max(...v);
+        return '<tr><td>' + esc(c.name) + '</td>' + v.map(x => '<td class="' + (x > 0 && x === top ? 'hi' : '') + '">' + (x > 0 ? money(x, true) : '–') + '</td>').join('') + '</tr>'; }).join('') +
+      '</table></div></div>';
   }
   /* Per month: spent (blue, red when over budget, with a tick at the budget) beside income (teal). */
   function drawYear() {
