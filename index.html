@@ -179,6 +179,8 @@
   .submit:disabled { background: var(--card); color: var(--muted); }
   .submit.done, .submit.done:disabled { background: #1f9e62; color: #fff; }
 
+  /* the first screen ends at the Add button: the list starts below the fold */
+  .first { min-height: calc(100vh - 8px); min-height: calc(100svh - 8px); }
   .recent { margin-top: 26px; }
   .recent-head { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 8px; }
   .recent h3 { font-size: 18px; font-weight: 700; letter-spacing: -.3px; margin: 0; }
@@ -467,6 +469,8 @@
   .picks { padding: 4px 0; margin-top: 3px; margin-bottom: -4px; min-height: 38px; }
   .ptr { position: fixed; top: 0; left: 0; right: 0; z-index: 22; display: flex; justify-content: center; pointer-events: none;
     transform: translateY(-52px); transition: transform .22s cubic-bezier(.2,.8,.2,1); }
+  .ptr { visibility: hidden; }
+  .ptr.pulling, .ptr.spin { visibility: visible; }
   .ptr.pulling { transition: none; }
   .ptr span { margin-top: 8px; background: var(--raise); border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; font-size: 13px;
     color: var(--muted); box-shadow: 0 4px 14px rgba(0,0,0,.4); }
@@ -695,6 +699,7 @@
     <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
   </svg>
   <div class="ptr" id="ptr" aria-hidden="true"><span><i id="ptrIc">↓</i> <b id="ptrTx">Pull to refresh</b></span></div>
+  <div class="first">
   <header class="top">
     <div id="month" class="month">Expenses</div>
     <div class="top-right">
@@ -754,6 +759,7 @@
   </section>
 
   <button class="submit" id="submit" disabled>Enter an amount</button>
+  </div>
 
   <section class="recent">
     <div class="recent-head"><h3 id="recentTitle">Recent</h3><button class="iou-btn" id="iouBtn">IOUs</button></div>
