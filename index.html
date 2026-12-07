@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Expenses">
 <meta name="theme-color" content="#0f1117">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AOi73EbSoFyzEaN4I6mcNljEZ+59c8G4A29SFgGky8I=' 'sha256-/bINmjyXXgdtKUQz3gwLNw2LaBy+IToxA9UyKyBIILo='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AOi73EbSoFyzEaN4I6mcNljEZ+59c8G4A29SFgGky8I=' 'sha256-Ve4Axg2Uq2pzQRIt4zer3yktMbWljpereV5N29bQciw='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -366,6 +366,18 @@
   .bd-foot a { color: var(--navy); }
   .bd-msg { text-align: center; color: var(--muted); padding: 40px 10px; font-size: 15px; }
   .bd-msg .retry { display: block; margin: 14px auto 0; background: var(--raise); color: var(--text); }
+  .trip-chip { position: absolute; right: 2px; top: 0; z-index: 1; display: inline-flex; align-items: center; height: 22px; max-width: calc(100% - 96px); padding: 0 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .trip-chip::after { content: ""; position: absolute; inset: -11px -5px; }
+  .trip-chip.over { color: var(--bad); }
+  .trip-chip.pressed { background: var(--op-press); }
+  #tripBody { max-height: 72vh; overflow-y: auto; }
+  .trip-acts { display: flex; gap: 8px; margin-top: 10px; }
+  .dd-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); padding: 4px 0; font-variant-numeric: tabular-nums; }
+  .res-sum .dd-row b, .dd-row b { color: var(--text); font-size: 13px; font-weight: 600; }
+  .trip-now small { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); }
+  .trip-now .over { color: var(--bad); }
+  .tsplit .cr-sub { margin-top: 0; }
+  .tsplit h4 { margin: 14px 0 4px; }
   .trip-sum small { display: block; margin-top: 6px; font-size: 13px; color: var(--muted); }
   .month-list { list-style: none; margin: 0; padding: 0; }
   .month-list button { display: flex; justify-content: space-between; width: 100%; padding: 13px 4px; border-top: 1px solid var(--line); font-size: 16px; text-align: left; }
@@ -442,7 +454,7 @@
   /* privacy: amounts blurred until the eye is tapped again */
   body.private :is(.budget-line b, #budgetRight, .safe, .cat .cs, .recent .a, .day-h .dt, .hero, .bd-stats b, .bd-sub b, .cr-top b, .cr-top small,
     .top-row b, .inv-h b, .inv-line .a, .inv-total span:last-child, .chart, .res-sum b, .res-cats span, .res-month span:last-child, .iou-total,
-    .iou-row .amt, .trip-row b, .mo-row b, .mo-row small, .big-row b, .sub-row .amt, .subs-total, .sel-bar .tot, .spark, .trend-vals, .pv) { filter: blur(7px); }
+    .iou-row .amt, .trip-row b, .trip-chip .amt, .trip-now b, .tsplit .cr-sub b, .mo-row b, .mo-row small, .big-row b, .sub-row .amt, .subs-total, .sel-bar .tot, .spark, .trend-vals, .pv) { filter: blur(7px); }
   body.private .tip { display: none !important; }
   /* the rings and the red "over" colour would still give the budget away */
   body.private .cat .ce.ring, body.private .cat .ce.ring.over { background: #303754; }
@@ -732,6 +744,7 @@
 
   <section class="amount-card">
     <button class="streak idle" id="streak" aria-label="Logging streak" hidden><svg class="i" aria-hidden="true"><use href="#i-flame"/></svg><span id="streakN">0</span></button>
+    <button class="trip-chip" id="tripChip" hidden></button>
     <div class="expr" id="expr"></div>
     <div class="amount empty" id="amount"><span class="cur">$</span><span id="amountVal">0.00</span></div>
     <div class="pills">
@@ -835,7 +848,7 @@
         <button class="back" id="bdBack"><svg class="i" aria-hidden="true"><use href="#i-chev-l"/></svg>Log</button>
         <div class="bd-icons"><button class="bd-pdf" id="bdTidy" aria-label="Tidy up"><svg class="i" aria-hidden="true"><use href="#i-broom"/></svg></button><button class="bd-pdf" id="bdSearch" aria-label="Search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></button><button class="bd-pdf" id="bdEye" aria-label="Hide amounts" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg></button><button class="bd-pdf" id="bdPdf">Export</button></div>
       </div>
-      <div class="bd-mode" id="bdMode"><button data-mode="week">Week</button><button data-mode="month" class="on">Month</button><button data-mode="year">Year</button></div>
+      <div class="bd-mode" id="bdMode"><button data-mode="week">Week</button><button data-mode="month" class="on">Month</button><button data-mode="year">Year</button><button data-mode="range">Range</button></div>
       <div class="bd-month">
         <button class="arrow" id="bdPrev" aria-label="Previous month"><svg class="i" aria-hidden="true"><use href="#i-chev-l"/></svg></button>
         <button class="bd-name" id="bdName">This month</button>
@@ -893,6 +906,15 @@
   <div class="sheet-wrap" id="tidySheet"><div class="sheet tall">
     <div class="sheet-head"><h2>Tidy up</h2><button class="x" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
     <div class="scroll" id="tidyBody"></div>
+  </div></div>
+
+  <!-- Date range -->
+  <div class="sheet-wrap" id="rangeSheet"><div class="sheet">
+    <div class="sheet-head"><h2>Date range</h2><button class="x" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <p class="note" style="margin:0 0 10px">Totals, categories and every entry between two days, across months.</p>
+    <div class="field-row"><label class="field" style="flex:1"><span>From</span><input type="date" id="rgFrom"></label><label class="field" style="flex:1"><span>To</span><input type="date" id="rgTo"></label></div>
+    <div class="people" id="rgQuick"><button data-days="30">Last 30 days</button><button data-days="90">Last 90 days</button><button data-days="365">Last year</button><button data-days="ytd">This year</button></div>
+    <div class="sheet-actions" style="margin:12px 0 6px"><button class="btn primary" id="rgGo">Show</button></div>
   </div></div>
 
   <!-- Search -->
@@ -1140,6 +1162,7 @@
       if (!side) return;
       side.recent.unshift({ date: e.date, amount: e.sgd, desc: e.shownDesc, cat: e.category, wait: true, cid: e.cid, error: e.error });
       if (side.daily) side.daily[e.date] = round2((side.daily[e.date] || 0) + e.sgd);
+      if (st.tripNow && e.type === 'expense' && hasTag(e.shownDesc, st.tripNow.tag) && (!S.trip.start || e.date >= S.trip.start)) { st.tripNow.total = round2(st.tripNow.total + e.sgd); if (e.date > (st.tripNow.last || '')) st.tripNow.last = e.date; }
       if (monthLabel(e.date) === st.month) {
         side.actual = round2(side.actual + e.sgd);
         const c = side.cats.find(x => x.name === e.category);
@@ -1148,6 +1171,7 @@
     });
     return st;
   }
+  function hasTag(desc, tag) { return !!tag && new RegExp('(^|\\s)#' + tag + '(?![A-Za-z0-9])', 'i').test(String(desc || '')); }
   function cur() { return S.v ? S.v[S.type] : null; }
   function presetFor(cat) {
     const p = S.state && S.state.presets && S.state.presets[S.type];
@@ -2249,6 +2273,18 @@
       '<div><span>Income</span><b>' + money(inc.actual, true) + '</b><small>received</small></div>' +
       '<div><span>Balance</span><b>' + money(d.end, true) + '</b><small>from ' + money(d.start, true) + '</small></div></div></div>';
 
+    // Trips and everyday: where the month's spending went (all of it still counts toward the budget)
+    const ts = d.tripSplit;
+    if (ts) {
+      const all = ts.trip + ts.everyday || 1, tp = Math.round(ts.trip / all * 100);
+      h += '<div class="card bd-card tsplit"><div class="card-h"><h3>Trips and everyday</h3></div>' +
+        '<div class="meter" style="margin-top:2px"><i style="width:' + Math.max(2, ts.trip / all * 100).toFixed(1) + '%"></i></div>' +
+        '<div class="cr-sub"><span>Trips <b>' + money(ts.trip) + '</b>, ' + tp + '%</span><span>Everyday <b>' + money(ts.everyday) + '</b>, ' + (100 - tp) + '%</span></div>' +
+        '<h4>Trips</h4>' + ts.trips.map(t => '<button class="trip-row" data-tq="#' + esc(t.tag) + '"><span>#' + esc(t.tag) + '<small>' + t.n + (t.n === 1 ? ' entry' : ' entries') + '</small></span><b>' + money(t.total) + '</b></button>').join('') +
+        '<h4>By category</h4>' + ts.cats.map(c => '<div class="top-row"><span>' + esc(c.name) + '<span class="wk">everyday ' + money(c.everyday, true) + '</span></span><b>' + money(c.trip) + '</b>' +
+          '<span class="tb"><i style="width:' + Math.max(2, c.trip / ((c.trip + c.everyday) || 1) * 100).toFixed(1) + '%"></i></span></div>').join('') + '</div>';
+    }
+
     // Pace chart
     h += '<div class="card bd-card"><div class="card-h"><h3>Through the month</h3></div>' +
       '<div class="legend"><span><i class="sw cur"></i>' + esc(short) + '</span>' + (prev ? '<span><i class="sw prev"></i>' + esc(prev.name.split(' ')[0]) + '</span>' : '') +
@@ -2465,45 +2501,131 @@
 
   /* ---------- trips ---------- */
   function restoreTrip() {
-    try { const t = JSON.parse(localStorage.getItem(TRIP_STORE) || 'null'); if (t) return { tag: t.tag || '', t: t.t || 0 }; } catch (e) {}
-    return { tag: '', t: 0 };
+    try { const t = JSON.parse(localStorage.getItem(TRIP_STORE) || 'null'); if (t) return { tag: t.tag || '', t: t.t || 0, start: t.start || '', allow: Number(t.allow) || 0, end: t.end || '' }; } catch (e) {}
+    return { tag: '', t: 0, start: '', allow: 0, end: '' };
   }
   function saveTrip() { try { localStorage.setItem(TRIP_STORE, JSON.stringify(S.trip)); } catch (e) {} }
   function cleanTag(x) { return String(x || '').replace(/^#/, '').replace(/[^A-Za-z0-9]/g, '').slice(0, 24); }
-  function setTrip(tag) {
-    S.trip = { tag: cleanTag(tag), t: Date.now() };
-    saveTrip(); renderTripPill();
-    call('apiSetTrip', KEY, S.trip.tag, S.trip.t).catch(() => {});
+  function pushTrip() { return call('apiSetTrip', KEY, S.trip.tag, S.trip.t, S.trip.start, S.trip.allow, S.trip.end); }
+  // start = the trip's first day, allow = its spending money (0 = none). Newest change wins, on the phone and the script.
+  function setTrip(tag, allow, start) {
+    const name = cleanTag(tag);
+    S.trip = { tag: name, t: Date.now(), start: name ? (start || todayIso()) : '', allow: name && Number(allow) > 0 ? round2(Number(allow)) : 0, end: '' };
+    saveTrip();
+    // a brand new trip has spent nothing yet; one picked again gets its real numbers back from the next sync
+    if (S.state) S.state.tripNow = name && !start ? { tag: name, n: 0, total: 0, before: null } : null;
+    renderAll();
+    pushTrip().then(() => { if (name) load(null, true); }).catch(() => {});
   }
   function syncTrip(server) {
     if (!server) return;
-    if ((server.t || 0) > (S.trip.t || 0)) { S.trip = { tag: server.tag || '', t: server.t }; saveTrip(); }
-    else if ((S.trip.t || 0) > (server.t || 0)) call('apiSetTrip', KEY, S.trip.tag, S.trip.t).catch(() => {});
+    if ((server.t || 0) > (S.trip.t || 0)) { S.trip = { tag: server.tag || '', t: server.t, start: server.start || '', allow: Number(server.allow) || 0, end: server.end || '' }; saveTrip(); }
+    else if ((S.trip.t || 0) > (server.t || 0)) pushTrip().catch(() => {});
+  }
+  // Numbers for the chip and the Trip sheet: the day, what's been spent, what's left of the allowance.
+  function tripView() {
+    const tr = S.trip; if (!tr.tag) return null;
+    const v = S.v || S.state, tn = v && v.tripNow && String(v.tripNow.tag).toLowerCase() === tr.tag.toLowerCase() ? v.tripNow : null;
+    const t0 = tr.start && tr.start <= todayIso() ? parseIso(tr.start) : null;
+    const day = t0 ? Math.round((parseIso(todayIso()) - t0) / 86400000) + 1 : 0;
+    const spent = tn ? tn.total : null;
+    // v6.15: nudge when the last day has passed, or nothing has gone on the trip for 4 days
+    const today = todayIso(), last = tn && tn.last ? tn.last : '';
+    const ended = !!(tr.end && today > tr.end);
+    const quiet = !ended && !tr.end && !!tn && (last ? (parseIso(today) - parseIso(last)) / 86400000 >= 4 : day >= 4);
+    return { day: day, spent: spent, before: tn ? tn.before : null, left: tr.allow > 0 && spent !== null ? round2(tr.allow - spent) : null, ended: ended, quiet: quiet, last: last };
   }
   function renderTripPill() {
     const b = $('tripPill');
     b.classList.toggle('trip-on', !!S.trip.tag);
     b.innerHTML = ic('plane') + esc(S.trip.tag || 'Trip');
+    const c = $('tripChip'), tv = tripView(), parts = [];
+    if (tv && (tv.ended || tv.quiet)) parts.push(tv.ended ? 'Past last day, still on?' : 'Quiet, still on?');
+    else if (tv && tv.day) parts.push('Day ' + tv.day);
+    if (tv && !tv.ended && !tv.quiet && tv.left !== null) parts.push('<span class="amt">' + money(Math.round(Math.abs(tv.left)), true) + '</span> ' + (tv.left >= 0 ? 'left' : 'over'));
+    else if (tv && !tv.ended && !tv.quiet && tv.spent !== null) parts.push('<span class="amt">' + money(Math.round(tv.spent), true) + '</span> spent');
+    c.hidden = !parts.length;
+    c.classList.toggle('over', !!tv && tv.left !== null && tv.left < 0);
+    c.innerHTML = '<span>' + parts.join(', ') + '</span>';
+    c.setAttribute('aria-label', 'Trip ' + S.trip.tag + ': ' + c.textContent);
   }
   function openTrip() {
     const recent = ((S.state && S.state.trips) || []).filter(t => t.toLowerCase() !== S.trip.tag.toLowerCase());
+    const list = recent.length ? '<div class="people" style="margin-top:12px">' + recent.map(t => '<button data-trip="' + esc(t) + '">#' + esc(t) + '</button>').join('') + '</div>' : '';
     let h = '';
     if (S.trip.tag) {
-      h += '<div class="trip-now">Tagging every entry <b>#' + esc(S.trip.tag) + '</b></div>' +
-        '<div class="sheet-actions" style="margin:0 0 6px"><button class="btn" id="tripEnd">End trip</button></div><h4>Or switch to</h4>';
+      const tr = S.trip, tv = tripView();
+      h += '<div class="trip-now">Tagging every entry <b>#' + esc(tr.tag) + '</b>' +
+        (tv.day ? '<small>Day ' + tv.day + ', from ' + esc(shortDate(tr.start)) + '</small>' : '') +
+        (tv.spent !== null ? '<small><b>' + money(tv.spent) + '</b> spent' + (tv.day > 1 ? ', ' + money(tv.spent / tv.day) + ' a day' : '') + '</small>' : '') +
+        (tv.left !== null ? '<small>' + (tv.left >= 0 ? '<b>' + money(tv.left) + '</b> left of ' + money(tr.allow, true) : '<b class="over">' + money(-tv.left) + ' over</b> the ' + money(tr.allow, true) + ' allowance') + '</small>' : '') +
+        (tv.ended ? '<small class="over">Your last day was ' + esc(shortDate(tr.end)) + '. Still on? Tap End trip if it\'s over.</small>' : '') +
+        (tv.quiet ? '<small>' + (tv.last ? 'Nothing on this trip since ' + esc(shortDate(tv.last)) : 'Nothing on this trip yet') + '. Still on? Tap End trip if it\'s over.</small>' : '') +
+        (tv.before ? '<small>Booked before: <b>' + money(tv.before.total) + '</b>, ' + tv.before.n + (tv.before.n === 1 ? ' entry' : ' entries') + '</small>' : '') + '</div>' +
+        '<div class="field-row"><label class="field" style="flex:1"><span>First day</span><input type="date" id="tripStartIn" value="' + esc(tr.start) + '"></label>' +
+        '<label class="field" style="flex:1"><span>Allowance</span><input id="tripAllowIn" inputmode="decimal" autocomplete="off" placeholder="None" value="' + (tr.allow || '') + '"></label></div>' +
+        '<label class="field"><span>Last day, if you know it</span><input type="date" id="tripEndIn" value="' + esc(tr.end) + '"></label>' +
+        '<div class="sheet-actions" style="margin:12px 0 6px"><button class="btn primary" id="tripSave">Save</button><button class="btn" id="tripEnd">End trip</button></div>' +
+        (recent.length ? '<h4>Or switch to</h4>' : '') + list;
     } else {
-      h += '<p class="note" style="margin:0 0 10px">Tags every entry (e.g. #Hanoi) until you end it.</p>';
+      h += '<p class="note" style="margin:0 0 10px">Tags every entry (e.g. #Hanoi) until you end it.</p>' +
+        '<div class="add-row"><input id="tripIn" placeholder="Trip name, e.g. Hanoi" autocomplete="off" autocorrect="off" enterkeyhint="go"><button class="btn small primary" id="tripStart">Start</button></div>' +
+        '<label class="field"><span>Allowance, if you have one</span><input id="tripAllowIn" inputmode="decimal" autocomplete="off" placeholder="e.g. 1500"></label>' + list;
     }
-    h += '<div class="add-row"><input id="tripIn" placeholder="Trip name, e.g. Hanoi" autocomplete="off" autocorrect="off" enterkeyhint="go"><button class="btn small primary" id="tripStart">Start</button></div>';
-    if (recent.length) h += '<div class="people">' + recent.map(t => '<button data-trip="' + esc(t) + '">#' + esc(t) + '</button>').join('') + '</div>';
+    h += '<h4 style="margin-top:18px">Tag earlier entries</h4><p class="note" style="margin:0 0 8px">Add a trip tag to spending you already logged, by date.</p>' +
+      '<label class="field"><span>Trip name</span><input id="tgTag" autocomplete="off" autocorrect="off" value="' + esc(S.trip.tag) + '"></label>' +
+      '<div class="field-row"><label class="field" style="flex:1"><span>From</span><input type="date" id="tgFrom" value="' + esc(S.trip.start) + '"></label>' +
+      '<label class="field" style="flex:1"><span>To</span><input type="date" id="tgTo" value="' + esc(S.trip.end || todayIso()) + '"></label></div>' +
+      '<div id="tgOut" class="note" style="margin:8px 0 0" aria-live="polite"></div>' +
+      '<div class="sheet-actions" style="margin:10px 0 6px"><button class="btn" id="tgCheck">Check</button><button class="btn primary" id="tgGo" hidden>Tag them</button></div>';
     $('tripBody').innerHTML = h;
     openSheet('tripSheet');
   }
-  function startTrip(name) {
+  function allowIn() { const el = $('tripAllowIn'); const v = el ? Number(String(el.value).replace(/[^0-9.]/g, '')) : 0; return v > 0 ? v : 0; }
+  function startTrip(name, withAllow) {
     const tag = cleanTag(name);
     if (!tag) { toast('Give the trip a name (letters and numbers).', 'err'); return; }
-    setTrip(tag); closeSheet('tripSheet');
+    // picking an earlier trip again keeps its first day
+    const first = ((S.state && S.state.tripFirst) || {})[tag.toLowerCase()];
+    setTrip(tag, withAllow ? allowIn() : 0, first);
+    closeSheet('tripSheet');
     toast('Trip on: new entries get #' + tag + '.', 'info'); haptic(2);
+  }
+  function saveTripDetails() {
+    const st = $('tripStartIn').value;
+    const en = $('tripEndIn').value;
+    S.trip = { tag: S.trip.tag, t: Date.now(), start: /^\d{4}-\d{2}-\d{2}$/.test(st) ? st : S.trip.start, allow: round2(allowIn()), end: /^\d{4}-\d{2}-\d{2}$/.test(en) ? en : '' };
+    saveTrip(); renderAll(); pushTrip().then(() => load(null, true)).catch(() => {});
+    closeSheet('tripSheet'); toast('Trip updated.', 'info');
+  }
+  /* v6.15: tag entries you already logged with a trip, by date. Check counts them; Tag them does it, with an Undo. */
+  function tagArgs() {
+    const tag = cleanTag($('tgTag').value), a = $('tgFrom').value, b = $('tgTo').value;
+    if (!tag) { $('tgOut').textContent = 'Give the trip a name (letters and numbers).'; return null; }
+    if (!a || !b || a > b) { $('tgOut').textContent = 'Pick a first and last day.'; return null; }
+    if (navigator.onLine === false) { $('tgOut').textContent = 'This needs signal.'; return null; }
+    return { tag: tag, a: a, b: b };
+  }
+  function tagCheck() {
+    const g = tagArgs(); if (!g) return;
+    $('tgGo').hidden = true; $('tgOut').textContent = 'Checking…';
+    call('apiTagRange', KEY, g.tag, g.a, g.b, false, todayIso()).then(r => {
+      S.tagCheck = g;
+      $('tgOut').textContent = r.n ? r.n + (r.n === 1 ? ' entry' : ' entries') + ', ' + money(r.total) + ', will get #' + g.tag + '.' + (r.skipped ? ' ' + r.skipped + ' too long to tag.' : '') : 'Nothing to tag in those dates.';
+      $('tgGo').hidden = !r.n;
+    }).catch(err => { $('tgOut').textContent = isNet(err) ? 'This needs signal.' : errText(err); });
+  }
+  function tagGo() {
+    const g = S.tagCheck; if (!g) return;
+    $('tgGo').hidden = true; $('tgOut').textContent = 'Tagging…';
+    call('apiTagRange', KEY, g.tag, g.a, g.b, true, todayIso()).then(r => {
+      S.tagCheck = null; S.bd.cache = {};
+      closeSheet('tripSheet');
+      toast('Tagged ' + r.done + (r.done === 1 ? ' entry' : ' entries') + ' #' + g.tag + '.', 'info', { label: 'Undo', fn: () => {
+        call('apiUndoCells', KEY, r.undo, todayIso()).then(u => { setState(u.state); S.bd.cache = {}; toast(u.message, 'info'); }).catch(err => toast(errText(err), 'err'));
+      } });
+      load(null, true);
+    }).catch(err => { $('tgOut').textContent = isNet(err) ? 'This needs signal.' : errText(err); });
   }
 
   /* ---------- IOUs ---------- */
@@ -2755,12 +2877,26 @@
 
   /* ---------- search ---------- */
   let searchTimer = null;
-  function openSearch() {
+  function openSearch(noFocus) {
     renderFilters();
     openSheet('searchSheet');
     renderSearch();
     runSearch();
-    setTimeout(() => $('q').focus(), 280);
+    if (noFocus !== true) setTimeout(() => $('q').focus(), 280);
+  }
+  /* v6.15: a custom date range is the search with only From and To filled in */
+  function openRange() {
+    const f = S.search.f, t = todayIso();
+    $('rgFrom').value = f.from || addDays(t, -29); $('rgTo').value = f.to || t;
+    openSheet('rangeSheet');
+  }
+  function showRange() {
+    const a = $('rgFrom').value, b = $('rgTo').value;
+    if (!a || !b || a > b) { toast('Pick a first and last day.', 'err'); return; }
+    S.search.f = { cat: '', from: a, to: b, min: '', max: '' }; S.search.days = false;
+    $('q').value = '';
+    closeSheet('rangeSheet');
+    openSearch(true);
   }
   function runSearch() {
     if (navigator.onLine === false) { S.search.err = 'Search needs signal.'; renderSearch(); return; }
@@ -2784,12 +2920,16 @@
     } else {
       h += '<div class="res-sum"><div class="res-top"><b>' + money(r.total) + '</b>' + (r.count ? '<button class="res-exp" id="sExport">Export</button>' : '') + '</div><span>' +
         r.count + (r.count === 1 ? ' entry' : ' entries') + ' over ' + r.months.length +
-        (r.months.length === 1 ? ' month' : ' months') + (r.income ? ', plus ' + money(r.income) + ' income' : '') + '</span>';
+        (r.months.length === 1 ? ' month' : ' months') + (r.income ? ', plus ' + money(r.income) + ' income' : '') + '</span>' +
+        (!r.query.trim() && (r.filters.from || r.filters.to) ? '<span>' + (r.filters.from ? esc(shortDate(r.filters.from)) : 'the start') + ' to ' + (r.filters.to ? esc(shortDate(r.filters.to)) : 'now') + '</span>' : '');
       if (r.trip) {
         const t = r.trip;
         h += '<div class="trip-sum"><small>#' + esc(t.tag) + ', ' + esc(shortDate(t.first)) + (t.first !== t.last ? ' to ' + esc(shortDate(t.last)) : '') + ', ' +
-          t.days + (t.days === 1 ? ' day' : ' days') + '</small><small>' + money(t.perDay) + ' a day on average</small>' +
-          (t.fx.length ? '<small>In local money: ' + t.fx.map(f => esc(f.code) + ' ' + f.amount.toLocaleString('en-GB', { maximumFractionDigits: 2 })).join(', ') + '</small>' : '') + '</div>';
+          t.days + (t.days === 1 ? ' day' : ' days') + '</small><small>' + money(t.perDay) + ' a day on average' + (t.before ? ', not counting what was booked before' : '') + '</small>' +
+          (t.before ? '<small>Booked before: ' + money(t.before.total) + ', ' + t.before.n + (t.before.n === 1 ? ' entry' : ' entries') + ', ' + esc(shortDate(t.before.first)) + (t.before.first !== t.before.last ? ' to ' + esc(shortDate(t.before.last)) : '') + '</small>' : '') +
+          (t.fx.length ? '<small>In local money: ' + t.fx.map(f => esc(f.code) + ' ' + f.amount.toLocaleString('en-GB', { maximumFractionDigits: 2 })).join(', ') + '</small>' : '') +
+          '<div class="trip-acts"><button class="res-exp" id="tripDays" aria-expanded="' + !!S.search.days + '">Day by day</button><button class="res-exp" id="tripCopy">Copy summary</button></div>' +
+          (S.search.days ? tripDays(t).map(d => '<div class="dd-row"><span>' + esc(shortDate(d.date)) + (d.n ? ', ' + d.n + (d.n === 1 ? ' entry' : ' entries') : '') + '</span><b>' + (d.n ? money(d.total) : 'nothing') + '</b></div>').join('') : '') + '</div>';
       }
       const cats = Object.keys(r.cats).sort((a, b) => r.cats[b] - r.cats[a]);
       if (cats.length > 1) h += '<div class="res-cats">' + cats.map(c => '<span>' + esc(c) + ' ' + money(r.cats[c], true) + '</span>').join('') + '</div>';
@@ -2803,6 +2943,27 @@
     }
     if (S.search.loading) h = '<div class="note" style="margin:0 0 8px">Searching…</div>' + h;
     body.innerHTML = h;
+  }
+  /* v6.15: every day of the trip, first to last, with what went on it (days with nothing show as nothing) */
+  function tripDays(t) {
+    const by = {}; (t.daily || []).forEach(d => { by[d.date] = d; });
+    const out = []; let d = t.first;
+    for (let i = 0; d && d <= t.last && i < 120; i++, d = addDays(d, 1)) out.push(by[d] || { date: d, total: 0, n: 0 });
+    return out;
+  }
+  function tripText(t) {
+    const days = tripDays(t), dt = x => shortDate(x);
+    const cats = Object.keys(t.cats || {}).sort((a, b) => t.cats[b] - t.cats[a]).map(c => c + ' ' + money(t.cats[c], true));
+    return ['#' + t.tag + ', ' + dt(t.first) + (t.first !== t.last ? ' to ' + dt(t.last) : '') + ', ' + t.days + (t.days === 1 ? ' day' : ' days'),
+      'Spent ' + money(t.total) + ', ' + money(t.perDay) + ' a day on average' + (t.before ? ' (not counting ' + money(t.before.total) + ' booked before)' : ''),
+      cats.length ? 'By category: ' + cats.join(', ') : '',
+      t.fx.length ? 'In local money: ' + t.fx.map(f => f.code + ' ' + f.amount.toLocaleString('en-GB', { maximumFractionDigits: 2 })).join(', ') : '',
+      '', 'Day by day:'].concat(days.map(d => dt(d.date) + ': ' + (d.n ? money(d.total) : 'nothing'))).filter((x, i) => x !== '' || i === 4).join('\n');
+  }
+  function copyText(txt) {
+    const fallback = () => { const a = document.createElement('textarea'); a.value = txt; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} a.remove(); return ok; };
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(txt).catch(() => { if (!fallback()) throw new Error('no copy'); });
+    return fallback() ? Promise.resolve() : Promise.reject(new Error('no copy'));
   }
   function activeFilters() { const f = S.search.f; return ['cat', 'from', 'to', 'min', 'max'].filter(k => String(f[k] || '').trim() !== '').length; }
   function renderFilters() {
@@ -3177,13 +3338,17 @@
   $('budget').addEventListener('click', e => { if (e.target.closest('#retry')) load(null, true); else openBd(); });
   $('openBd').addEventListener('click', openBd);
   $('tripPill').addEventListener('click', openTrip);
+  $('tripChip').addEventListener('click', openTrip);
   $('streak').addEventListener('click', openStreak);
   $('tripBody').addEventListener('click', e => {
     if (e.target.closest('#tripEnd')) { setTrip(''); closeSheet('tripSheet'); toast('Trip ended.', 'info'); return; }
-    if (e.target.closest('#tripStart')) { startTrip($('tripIn').value); return; }
+    if (e.target.closest('#tripSave')) { saveTripDetails(); return; }
+    if (e.target.closest('#tgCheck')) { tagCheck(); return; }
+    if (e.target.closest('#tgGo')) { tagGo(); return; }
+    if (e.target.closest('#tripStart')) { startTrip($('tripIn').value, true); return; }
     const b = e.target.closest('[data-trip]'); if (b) startTrip(b.dataset.trip);
   });
-  $('tripBody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'tripIn') startTrip(e.target.value); });
+  $('tripBody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'tripIn') startTrip(e.target.value, true); });
   $('iouBtn').addEventListener('click', () => openIous());
   $('iouBody').addEventListener('click', e => {
     const dir = e.target.closest('[data-mine]');
@@ -3241,17 +3406,36 @@
     const w = r.dataset.retry;
     if (w === 'search') runSearch(); else if (w === 'tidy') loadTidy(); else refreshBd();
   });
+  $('bdBody').addEventListener('click', e => {
+    const t = e.target.closest('[data-tq]');
+    if (t) { $('q').value = t.dataset.tq; openSearch(); }
+  });
   $('searchBody').addEventListener('click', e => {
     const t = e.target.closest('[data-q]');
-    if (t) { $('q').value = t.dataset.q; runSearch(); return; }
+    if (t) { S.search.days = false; $('q').value = t.dataset.q; runSearch(); return; }
+    if (e.target.closest('#tripDays')) { S.search.days = !S.search.days; renderSearch(); return; }
+    if (e.target.closest('#tripCopy')) {
+      const tr = S.search.res && S.search.res.trip; if (!tr) return;
+      copyText(tripText(tr)).then(() => toast('Copied.', 'info')).catch(() => toast('Couldn\'t copy. Try again.', 'err'));
+      return;
+    }
     const line = e.target.closest('.inv-line[data-m]');
     if (!line || !S.search.res) return;
     const m = S.search.res.months[Number(line.dataset.m)], x = m.entries[Number(line.dataset.x)];
     const cats = x.type === 'income' ? ((S.state && S.state.income.cats.map(c => c.name)) || []) : m.cats;
     openEdit(x, { id: m.id, type: x.type, key: m.key, cats: cats, from: 'search' });
   });
+  $('rgGo').addEventListener('click', showRange);
+  $('rgQuick').addEventListener('click', e => {
+    const b = e.target.closest('[data-days]'); if (!b) return;
+    const t = todayIso();
+    $('rgTo').value = t;
+    $('rgFrom').value = b.dataset.days === 'ytd' ? t.slice(0, 4) + '-01-01' : addDays(t, 1 - Number(b.dataset.days));
+  });
   $('bdMode').addEventListener('click', e => {
-    const b = e.target.closest('button[data-mode]'); if (!b || b.dataset.mode === S.bd.mode) return;
+    const b = e.target.closest('button[data-mode]'); if (!b) return;
+    if (b.dataset.mode === 'range') { openRange(); return; }
+    if (b.dataset.mode === S.bd.mode) return;
     clearSel();
     if (b.dataset.mode === 'year') goYear(S.bd.year || Math.floor((S.bd.key !== null ? S.bd.key : keyOfIso(todayIso())) / 12));
     else if (b.dataset.mode === 'week') goWeek(S.bd.week || todayIso());
