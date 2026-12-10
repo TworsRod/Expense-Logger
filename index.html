@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Expenses">
 <meta name="theme-color" content="#0f1117">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-Ve4Axg2Uq2pzQRIt4zer3yktMbWljpereV5N29bQciw='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-6B54HxcRuXn8vBnDM6LTlBR79P0VJvl54wJrNmpt4oE='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -63,7 +63,7 @@
   .budget-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 14px; color: var(--muted); }
   .budget-line b { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
   .budget-line .err { color: var(--bad); }
-  .bar { height: 6px; background: var(--raise); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  .bar { position: relative; height: 6px; background: var(--raise); border-radius: 3px; margin-top: 8px; }
   .bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .35s ease; }
   .bar i.over { background: var(--bad); }
 
@@ -114,7 +114,11 @@
     margin-top: 10px; display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto);
     grid-auto-columns: max-content; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 1px;
   }
-  .cats.few .cat { min-width: calc((min(100vw, 480px) - 44px) / 3); }   /* a third of the row each, wider if the name needs it */
+  .cats.few .cat { width: calc((min(100vw, 480px) - 44px) / 3); min-width: 0; padding: 5px 8px 7px 6px; gap: 7px; }
+  .cats.few .cat .ce { width: 28px; height: 28px; }
+  .cats.few .cat b, .cats.few .cat .cs { overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+  .cats.few .cat .cs { font-size: 11.5px; }
+  .cats.few .cat > span:last-child { min-width: 0; }   /* a third of the row each, wider if the name needs it */
   .cats::-webkit-scrollbar, .picks::-webkit-scrollbar { display: none; }
   .cat {
     position: relative; display: flex; align-items: center; gap: 9px; min-width: 112px; min-height: 46px;
@@ -180,8 +184,33 @@
   .submit.done, .submit.done:disabled { background: #1f9e62; color: #fff; }
 
   /* the first screen ends at the Add button: the list starts below the fold */
-  .first { min-height: calc(100vh - 8px); min-height: calc(100svh - 8px); }
-  .recent { margin-top: 26px; }
+  .recent { margin-top: 8px; }
+  .rh-btns { display: flex; gap: 6px; }
+
+  /* v6.16: bottom tab bar. Log = the entry screen, Activity = Recent + Search, Insights = Breakdown, More = the rest */
+  body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .tabbar {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; z-index: 26; display: flex;
+    background: rgba(19,21,28,.94); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom);
+  }
+  .tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 9px 0 8px; font-size: 11px; font-weight: 600; color: var(--muted); }
+  .tabbar button.on { color: var(--accent-ink); }
+  .tabbar .i { width: 22px; height: 22px; }
+  body:has(.view.selecting) .tabbar { display: none; }
+  .toast { bottom: calc(70px + env(safe-area-inset-bottom)); }
+  body[data-tab="activity"] .first > :not(.top), body[data-tab="more"] .first, body:not([data-tab="activity"]) .recent, .morev { display: none; }
+  body[data-tab="more"] .morev { display: block; }
+  .morev h2 { font-size: 24px; font-weight: 700; letter-spacing: -.4px; margin: 6px 2px 4px; }
+  .morev h4 { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 4px 8px; }
+  .more-list { background: var(--card); border-radius: 18px; overflow: hidden; }
+  .more-list button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 15px 16px; font-size: 17px; text-align: left; border-top: 1px solid var(--line); }
+  .more-list button:first-child { border-top: 0; }
+  .more-list button .i:first-child { color: var(--accent-ink); }
+  .more-list button .i:last-child:not(:first-child) { margin-left: auto; color: var(--muted); width: 16px; height: 16px; }
+  .more-list em { margin-left: auto; color: var(--muted); font-style: normal; font-size: 14px; }
+  .more-list button.pressed { background: var(--chip); }
+  .bar .tick { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px; background: var(--warn); }
   .recent-head { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 8px; }
   .recent h3 { font-size: 18px; font-weight: 700; letter-spacing: -.3px; margin: 0; }
   .recent .hint { font-size: 12px; color: var(--muted); }
@@ -276,7 +305,7 @@
     transform: translateX(100%); transition: transform .28s cubic-bezier(.2,.8,.2,1); visibility: hidden;
   }
   .view.open { transform: none; visibility: visible; }
-  .view-inner { max-width: 480px; margin: 0 auto; padding: 8px 14px 60px; }
+  .view-inner { max-width: 480px; margin: 0 auto; padding: 8px 14px 130px; }
   .bd-top { display: flex; justify-content: space-between; align-items: center; }
   .back, .bd-pdf { display: inline-flex; align-items: center; gap: 2px; font-size: 16px; font-weight: 600; color: var(--navy); padding: 8px 6px; border-radius: 10px; }
   .back { padding-left: 0; }
@@ -718,6 +747,7 @@
     <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3.5 7h17v3a2 2 0 0 0 0 4v3h-17v-3a2 2 0 0 0 0-4z"/><path d="M14.5 7v2M14.5 11v2M14.5 15v2"/></symbol>
     <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4.1 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
     <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18.5" cy="12" r="1.5"/></symbol>
     <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
   </svg>
   <div class="ptr" id="ptr" aria-hidden="true"><span><i id="ptrIc">↓</i> <b id="ptrTx">Pull to refresh</b></span></div>
@@ -725,8 +755,8 @@
   <header class="top">
     <div id="month" class="month">Expenses</div>
     <div class="top-right">
-      <button class="icon-btn" id="eye" aria-label="Hide amounts" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg></button>
-      <button class="icon-btn" id="openBd" aria-label="Breakdown"><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg></button>
+      <button class="icon-btn" id="eye" aria-label="Hide amounts" aria-pressed="false" hidden><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg></button>
+      <button class="icon-btn" id="openBd" aria-label="Breakdown" hidden><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg></button>
       <div class="seg" id="seg">
         <button data-type="expense" class="on">Expense</button>
         <button data-type="income">Income</button>
@@ -736,7 +766,7 @@
 
   <section class="card budget" id="budget">
     <div class="budget-line"><span id="budgetText">Loading…</span><span id="budgetRight"></span></div>
-    <div class="bar"><i id="barFill"></i></div>
+    <div class="bar"><i id="barFill"></i><b class="tick" id="barTick" aria-hidden="true" hidden></b></div>
     <div class="safe"><span id="safe"></span></div>
   </section>
   <button class="pending" id="pending" hidden></button>
@@ -751,9 +781,9 @@
       <label class="pill"><span id="dateLabel">Today</span><input type="date" id="date"></label>
       <label class="pill" id="curPill"><span id="curLabel">🇸🇬 SGD</span><svg class="i" aria-hidden="true"><use href="#i-chev-d"/></svg><select id="cur" aria-label="Currency"></select></label>
       <button class="pill" id="tripPill"><svg class="i" aria-hidden="true"><use href="#i-plane"/></svg>Trip</button>
-      <button class="pill" id="pp" aria-pressed="false">++</button>
-      <button class="pill" id="spreadPill" aria-pressed="false" aria-label="Spread over months">÷</button>
-      <button class="pill" id="splitPill" aria-pressed="false" aria-label="Split the bill"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg></button>
+      <button class="pill" id="pp" aria-pressed="false" aria-label="Add 10% service charge and 9% GST">+Tax</button>
+      <button class="pill" id="spreadPill" aria-pressed="false" aria-label="Spread over months">Spread</button>
+      <button class="pill" id="splitPill" aria-pressed="false" aria-label="Split the bill"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg>Split</button>
     </div>
     <div class="fx" id="fx" hidden>
       <span>≈ <b id="fxSgd">$0.00</b></span>
@@ -785,11 +815,14 @@
   </div>
 
   <section class="recent">
-    <div class="recent-head"><h3 id="recentTitle">Recent</h3><button class="iou-btn" id="iouBtn">IOUs</button></div>
+    <div class="recent-head"><h3 id="recentTitle">Recent</h3><span class="rh-btns"><button class="iou-btn" id="actSearch"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>Search</button><button class="iou-btn" id="iouBtn">IOUs</button></span></div>
     <ul id="recent"></ul>
     <button class="more" id="more" hidden>Show all</button>
   </section>
 
+
+<section class="morev" id="moreView" aria-label="More"><h2>More</h2><h4>Money</h4><div class="more-list"><button id="moreIou"><svg class="i" aria-hidden="true"><use href="#i-iou"/></svg>IOUs<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button><button id="moreTrip"><svg class="i" aria-hidden="true"><use href="#i-plane"/></svg>Trips<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button><button id="moreSubs"><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg>Subscriptions<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button></div><h4>Your sheet</h4><div class="more-list"><button id="moreCats"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg>Edit categories and budgets<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button><button id="moreTidy"><svg class="i" aria-hidden="true"><use href="#i-broom"/></svg>Tidy up<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button></div><h4>App</h4><div class="more-list"><button id="morePriv"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg>Hide amounts<em id="morePrivState">Off</em></button></div></section>
+  <nav class="tabbar" id="tabbar" aria-label="Main"><button data-tab="log" class="on" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Log</button><button data-tab="activity"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Activity</button><button data-tab="insights"><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg>Insights</button><button data-tab="more"><svg class="i" aria-hidden="true"><use href="#i-dots"/></svg>More</button></nav>
 
   <div class="toast hide" id="toast"><span id="toastMsg"></span><span class="toast-acts"><button id="toastExtra" hidden></button><button id="toastUndo">Undo</button></span></div>
 
@@ -845,7 +878,7 @@
   <section class="view" id="bd" aria-label="Breakdown">
     <div class="view-inner">
       <div class="bd-top">
-        <button class="back" id="bdBack"><svg class="i" aria-hidden="true"><use href="#i-chev-l"/></svg>Log</button>
+        <button class="back" id="bdBack"><svg class="i" aria-hidden="true"><use href="#i-chev-l"/></svg>Back</button>
         <div class="bd-icons"><button class="bd-pdf" id="bdTidy" aria-label="Tidy up"><svg class="i" aria-hidden="true"><use href="#i-broom"/></svg></button><button class="bd-pdf" id="bdSearch" aria-label="Search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></button><button class="bd-pdf" id="bdEye" aria-label="Hide amounts" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg></button><button class="bd-pdf" id="bdPdf">Export</button></div>
       </div>
       <div class="bd-mode" id="bdMode"><button data-mode="week">Week</button><button data-mode="month" class="on">Month</button><button data-mode="year">Year</button><button data-mode="range">Range</button></div>
@@ -1228,10 +1261,10 @@
     document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', b.dataset.type === S.type));
     $('pp').hidden = !(S.type === 'expense' && !isForeign());
     $('spreadPill').hidden = S.type !== 'expense';
-    $('spreadPill').textContent = S.spread ? '÷' + S.spread : '÷';
+    $('spreadPill').textContent = S.spread ? 'Spread ' + S.spread + 'mo' : 'Spread';
     $('spreadPill').setAttribute('aria-pressed', String(!!S.spread));
     $('splitPill').hidden = S.type !== 'expense';
-    $('splitPill').innerHTML = ic('users');   // lit up while splitting; the count shows above the amount
+    $('splitPill').innerHTML = ic('users') + 'Split';   // lit up while splitting; the count shows above the amount
     $('splitPill').setAttribute('aria-pressed', String(splitActive()));
     renderStreak();
     renderPriv();
@@ -1258,6 +1291,10 @@
     const pct = c.planned > 0 ? Math.min(100, (c.actual / c.planned) * 100) : (c.actual > 0 ? 100 : 0);
     fill.style.width = pct + '%';
     fill.classList.toggle('over', S.type === 'expense' && c.actual > c.planned);
+    // a tick where today sits in the month, so you can see if the bar is ahead of it (this month's expenses only)
+    const tick = $('barTick'), now = new Date();
+    tick.hidden = !(S.type === 'expense' && S.v && S.v.month === monthLabel(todayIso()) && c.planned > 0);
+    if (!tick.hidden) tick.style.left = (now.getDate() / new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() * 100) + '%';
   }
 
   // "≈ $36.93/day for the last 5 days" (this month's expenses only)
@@ -1311,6 +1348,7 @@
       b.setAttribute('aria-pressed', String(S.priv));
       b.setAttribute('aria-label', S.priv ? 'Show amounts' : 'Hide amounts');
     });
+    const ms = $('morePrivState'); if (ms) ms.textContent = S.priv ? 'On' : 'Off';
   }
   function togglePriv() {
     S.priv = !S.priv;
@@ -1403,7 +1441,7 @@
     const p = presetFor(cat);
     const chip = (v, kind, on) => '<button class="pick' + (on ? ' on' : '') + '" data-kind="' + kind + '" data-v="' + esc(v) + '">' + esc(v) + '</button>';
     $('whatRow').innerHTML = cat
-      ? p.items.map(v => chip(v, 'what', S.what === v)).join('') + '<button class="pick edit" id="editChips">' + ic('pencil') + 'Edit</button>'
+      ? p.items.map(v => chip(v, 'what', S.what === v)).join('') + '<button class="pick edit" id="editChips">' + ic('pencil') + 'Edit picks</button>'
       : '';
     $('whereRow').hidden = !cat || !p.places.length;
     $('whereRow').innerHTML = cat ? '<span class="row-label">at</span>' + p.places.map(v => chip(v, 'where', S.where === v)).join('') : '';
@@ -2149,8 +2187,9 @@
     if (S.bd.mode === 'year') goYear(S.bd.year || Math.floor(k / 12));
     else if (S.bd.mode === 'week') goWeek(S.bd.week || todayIso());
     else goMonth(S.bd.key === null ? k : S.bd.key);
+    markTab();
   }
-  function closeBd() { S.bd.open = false; clearSel(); $('bd').classList.remove('open'); }
+  function closeBd() { S.bd.open = false; clearSel(); $('bd').classList.remove('open'); markTab(); }
   // This month's, this week's and this year's breakdowns are kept on the phone, so they show straight away
   // (greyed while the fresh one loads) instead of a blank "Loading"
   function bdKeep(mode, d) { const all = lsGet(BD_STORE, {}); all[mode] = d; lsSet(BD_STORE, all); }
@@ -3337,6 +3376,31 @@
   $('toastExtra').addEventListener('click', () => { hideToast(); if (toastExtraFn) toastExtraFn(); });
   $('budget').addEventListener('click', e => { if (e.target.closest('#retry')) load(null, true); else openBd(); });
   $('openBd').addEventListener('click', openBd);
+  // bottom tabs: Log, Activity and More switch the main screen; Insights opens Breakdown over it
+  function markTab() {
+    const t = S.bd.open ? 'insights' : document.body.dataset.tab;
+    document.querySelectorAll('#tabbar button').forEach(b => {
+      const on = b.dataset.tab === t;
+      b.classList.toggle('on', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+  }
+  function setTab(t) {
+    if (t === 'insights') { if (!S.bd.open) openBd(); return; }
+    if (S.bd.open) closeBd();
+    document.body.dataset.tab = t;
+    window.scrollTo(0, 0);
+    markTab();
+  }
+  document.body.dataset.tab = 'log';
+  $('tabbar').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); });
+  $('actSearch').addEventListener('click', () => openSearch());
+  $('moreIou').addEventListener('click', () => openIous());
+  $('moreTrip').addEventListener('click', openTrip);
+  $('moreSubs').addEventListener('click', openSubs);
+  $('moreCats').addEventListener('click', () => openCats());
+  $('moreTidy').addEventListener('click', openTidy);
+  $('morePriv').addEventListener('click', togglePriv);
   $('tripPill').addEventListener('click', openTrip);
   $('tripChip').addEventListener('click', openTrip);
   $('streak').addEventListener('click', openStreak);
