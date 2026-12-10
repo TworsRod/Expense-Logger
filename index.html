@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Expenses">
 <meta name="theme-color" content="#0f1117">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AOi73EbSoFyzEaN4I6mcNljEZ+59c8G4A29SFgGky8I=' 'sha256-Ve4Axg2Uq2pzQRIt4zer3yktMbWljpereV5N29bQciw='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-Ve4Axg2Uq2pzQRIt4zer3yktMbWljpereV5N29bQciw='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -3832,7 +3832,7 @@
   var cfg = read();
   EL.forget = function () { try { localStorage.removeItem(STORE); } catch (e) {} };
   EL.call = function (fn, args) {
-    var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 60000);
+    var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, fn === 'apiSync' ? 150000 : 60000);
     return fetch(EL.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }), redirect: 'follow', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
       .then(function (txt) {
