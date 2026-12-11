@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Expenses">
 <meta name="theme-color" content="#0f1117">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-XOiUnhtaG6raDia/nlkYuPQLixbd5lAGm+q4hBf7IE8='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-r8bmEqpP0afV/HczpBW9GOIxtRuHwWrNzQFuoxph8RM='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -695,6 +695,15 @@
     .picks { min-height: 28px; }
     .submit { margin-top: 6px; height: 46px; }
   }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal .dow { text-align: center; font-size: 11px; color: var(--muted); padding-bottom: 2px; }
+  .cal .d { min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: 10px; background: var(--raise); font-size: 11px; color: var(--muted); }
+  .cal .d.off { background: transparent; }
+  .cal .d.fut { opacity: .4; }
+  .cal .d.today { box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .cal button.d { background: color-mix(in srgb, var(--accent) var(--h), var(--raise)); }
+  .cal button.d b { font-size: 11px; font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; }
+  .cal button.d.pressed { transform: scale(.93); }
 </style>
 <style>
   #elSetup { position: fixed; inset: 0; z-index: 99; background: var(--bg); display: none; padding: 24px 16px; overflow: auto; }
@@ -2339,6 +2348,7 @@
       '<div class="legend"><span><i class="sw cur"></i>' + esc(short) + '</span>' + (prev ? '<span><i class="sw prev"></i>' + esc(prev.name.split(' ')[0]) + '</span>' : '') +
       (e.planned > 0 ? '<span><i class="sw pace"></i>Budget pace</span>' : '') + '</div>' +
       '<div class="chart" id="pace" role="img" aria-label="Cumulative spending in ' + esc(d.name) + '"></div></div>';
+    h += calendarCard(d, dayNow);
 
     // By weekday: average spent on each day of the week so far
     const wk = weekdayStats(d);
@@ -2422,6 +2432,22 @@
     if (S.bd.err) h += '<p class="note" style="text-align:center">' + esc(S.bd.err) + '</p>';
     body.innerHTML = h;
     drawPace();
+  }
+
+  // v6.16: a month grid with the day's total in each square; tap a day with spending to see its entries
+  function calendarCard(d, dayNow) {
+    const y = Math.floor(d.key / 12), m = d.key % 12, daily = d.expense.daily || [];
+    const lead = (new Date(y, m, 1).getDay() + 6) % 7, max = Math.max(0.01, ...daily.map(v => v || 0));
+    const p2 = n => String(n).padStart(2, '0');
+    let g = WD.map(n => '<span class="dow">' + n[0] + '</span>').join('') + '<span class="d off"></span>'.repeat(lead);
+    for (let i = 1; i <= d.days; i++) {
+      const v = daily[i - 1] || 0, iso = y + '-' + p2(m + 1) + '-' + p2(i);
+      const cls = 'd' + (i > dayNow ? ' fut' : '') + (d.isCurrent && i === dayNow ? ' today' : '');
+      if (v > 0) g += '<button class="' + cls + '" data-cal="' + iso + '" style="--h:' + Math.round(8 + v / max * 52) + '%" aria-label="' +
+        esc(shortDate(iso)) + ', ' + money(v) + '. Show entries"><span>' + i + '</span><b>' + money(Math.round(v), true) + '</b></button>';
+      else g += '<div class="' + cls + '"><span>' + i + '</span></div>';
+    }
+    return '<div class="card bd-card"><div class="card-h"><h3>Calendar</h3></div><div class="cal">' + g + '</div></div>';
   }
 
   function weekdayStats(d) {
@@ -3479,6 +3505,13 @@
     if (!r || !e.isTrusted) return;
     const w = r.dataset.retry;
     if (w === 'search') runSearch(); else if (w === 'tidy') loadTidy(); else refreshBd();
+  });
+  $('bdBody').addEventListener('click', e => {
+    const c = e.target.closest('[data-cal]');
+    if (!c) return;
+    S.search.f = { cat: '', from: c.dataset.cal, to: c.dataset.cal, min: '', max: '' }; S.search.days = false;
+    $('q').value = '';
+    openSearch(true);
   });
   $('bdBody').addEventListener('click', e => {
     const t = e.target.closest('[data-tq]');
