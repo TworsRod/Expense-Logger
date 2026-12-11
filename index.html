@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Expenses">
 <meta name="theme-color" content="#0f1117">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-0GvzUXo7W6uEEzazHizVzVYDrBdH/oe/Xv8BePkvLvA='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-TYyYp56j+pKHHq8e3/RQZI+3vImxxzXs0DaO6vBFjv8='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -483,13 +483,14 @@
   /* privacy: amounts blurred until the eye is tapped again */
   body.private :is(.budget-line b, #budgetRight, .safe, .cat .cs, .recent .a, .day-h .dt, .hero, .bd-stats b, .bd-sub b, .cr-top b, .cr-top small,
     .top-row b, .inv-h b, .inv-line .a, .inv-total span:last-child, .chart, .res-sum b, .res-cats span, .res-month span:last-child, .iou-total,
-    .iou-row .amt, .trip-row b, .trip-chip .amt, .trip-now b, .tsplit .cr-sub b, .mo-row b, .mo-row small, .big-row b, .sub-row .amt, .subs-total, .sel-bar .tot, .spark, .trend-vals, .pv) { filter: blur(7px); }
+    .iou-row .amt, .trip-row b, .trip-chip .amt, .trip-now b, .tsplit .cr-sub b, .mo-row b, .mo-row small, .big-row b, .sub-row .amt, .subs-total, .sel-bar .tot, .spark, .trend-vals, .pv, .cal button.d b, .cm td:not(:first-child), .dd-row b) { filter: blur(7px); }
+  body.private .cal button.d { background: var(--raise); }
   body.private .tip { display: none !important; }
   /* the rings and the red "over" colour would still give the budget away */
   body.private .cat .ce.ring, body.private .cat .ce.ring.over { background: #303754; }
-  body.private .cat.on .ce.ring, body.private .cat.on .ce.ring.over { background: rgba(255,255,255,.3); }
+  body.private .cat.on .ce.ring, body.private .cat.on .ce.ring.over { background: #303754; }
   body.private .cat .cs.over { color: var(--muted); }
-  body.private .cat.on .cs.over { color: rgba(255,255,255,.85); }
+  body.private .cat.on .cs.over { color: var(--muted); }
   /* bigger tap areas without moving anything: an invisible layer reaching past the edges of each small button */
   .toast button, .iou-btn, .iou-row button, .card-h > button, .card-h .cr-r button, .pick { position: relative; }
   .toast button::after, button.pill::after, .iou-btn::after, .iou-row button::after, .card-h > button::after, .card-h .cr-r button::after,
@@ -1226,9 +1227,9 @@
     memAdds = l; try { localStorage.setItem(ADDS_STORE, JSON.stringify(l)); } catch (er) {}
   }
   function subsSkip() { try { return JSON.parse(localStorage.getItem(SKIP_STORE) || '{}'); } catch (e) { return {}; } }
-  let memQueue = [];
-  function queue() { try { return JSON.parse(localStorage.getItem(Q_STORE) || '[]'); } catch (e) { return memQueue.slice(); } }
-  function setQueue(q) { memQueue = q.slice(); try { localStorage.setItem(Q_STORE, JSON.stringify(q)); } catch (e) {} S.v = view(); }
+  let memQueue = [], qFailed = false;   // qFailed: the phone refused the last write, so only memory is current
+  function queue() { if (qFailed) return memQueue.slice(); try { return JSON.parse(localStorage.getItem(Q_STORE) || '[]'); } catch (e) { return memQueue.slice(); } }
+  function setQueue(q) { memQueue = q.slice(); try { localStorage.setItem(Q_STORE, JSON.stringify(q)); qFailed = false; } catch (e) { qFailed = true; } S.v = view(); }
 
   /* ---------- what's on screen = server state + entries still waiting to send ---------- */
   function view() {
@@ -1540,7 +1541,7 @@
     if (!r) return;
     if (!btn.classList.contains('confirm')) { btn.classList.add('confirm'); btn.textContent = 'Confirm'; haptic(3); return; }
     if (r.wait) {
-      if (inflight[r.cid]) { toast('Already sending. Delete it once it shows.', 'info'); closeSwipe(); return; }
+      if (inflight[r.cid] || inSync[r.cid]) { toast('Already sending. Delete it once it shows.', 'info'); closeSwipe(); return; }
       const gone = queue().filter(x => x.cid === r.cid);
       setQueue(queue().filter(x => x.cid !== r.cid)); renderAll();
       toast('Removed from the waiting list.', 'info', { label: 'Undo', fn: () => { hideToast(); setQueue(queue().concat(gone)); renderAll(); } }); return;
@@ -1602,7 +1603,7 @@
   }
 
   function resetForm() {
-    S.expr = ''; S.cat = null; S.what = null; S.where = null; S.pp = false; S.spread = 0; S.split = null; S.date = todayIso();
+    S.expr = ''; S.cat = null; S.what = null; S.where = null; S.pp = false; S.spread = 0; S.split = null; S.date = S.dateDay = todayIso();
     $('desc').value = ''; $('date').value = S.date; $('date').max = todayIso();
   }
 
@@ -1644,7 +1645,9 @@
   function failBox(msg, what) {
     return '<div class="bd-msg">' + esc(msg) + '<button class="btn small retry" data-retry="' + what + '">Try again</button></div>';
   }
+  let stateSeq = 0;
   function setState(st) {
+    stateSeq++;
     S.state = st; save(st); syncFx(st.currency); syncTrip(st.trip);
     if (st.ious) setIous(st.ious);   // opening, a split bill and its undo bring the IOU totals along
     lastSync = Date.now();
@@ -1658,6 +1661,7 @@
   // weekly settings backup is checked once a day. Coming back within a minute of the last sync doesn't sync again
   // (unless something is waiting to send), and a sync that's already on its way is shared rather than repeated.
   let lastSync = 0, syncing = null, flushing = false;
+  const inSync = {};   // cids on their way up inside a sync
   // v6.10: every open stores how long each part took (last 12 opens, on this phone only). Long-press the budget bar to see them.
   function recordTiming(sent, back, srv) {
     const l = lsGet(TM_STORE, []);
@@ -1687,20 +1691,23 @@
     const backup = backupDue();
     flushing = q.length > 0; if (flushing) renderPending();
     const t1 = TM.open ? Math.round(performance.now()) : 0;
+    q.forEach(x => { inSync[x.cid] = true; });
+    const seen = stateSeq; let stale = false;
     syncing = call('apiSync', KEY, todayIso(), q, backup)
       .then(r => {
         if (TM.open) { TM.open = false; recordTiming(t1, Math.round(performance.now()), r.ms); }
         if (backup && r.backup !== null && r.backup !== undefined) lsSet(BACKUP_STORE, Date.now());
         afterSent(r.sent || []);
-        setState(r.state);
+        if (stateSeq === seen) setState(r.state); else { stale = true; renderAll(); }
         return true;
       })
       .catch(err => { renderAll(); renderBudget(isNet(err) ? 'Offline' : 'retry', true); console.error(err); return false; })
       .then(ok => {
         syncing = null; flushing = false;
+        q.forEach(x => { delete inSync[x.cid]; });
         if (q.length) renderPending();
         fin(ok);
-        if (ok && q.length === 25 && queue().some(x => !x.error && !inflight[x.cid])) load(null, true);   // more than 25 were waiting
+        if (ok && (stale || q.length === 25 && queue().some(x => !x.error && !inflight[x.cid]))) load(null, true);   // out of date, or more than 25 were waiting
         return ok;
       });
   }
@@ -1722,7 +1729,7 @@
     const e = {
       cid: uid(), source: 'app', type: S.type, amount: amountString(), category: S.cat, description: desc, date: S.date,
       currency: S.fx.code, rate: rate(), customRate: !!S.fx.custom, t: S.fx.t, trip: S.trip.tag, tripT: S.trip.t,
-      split: isForeign() ? (rate() > 0 ? round2(subtractedPart(cleanExpr()) / rate()) : 0) : subtractedPart(cleanExpr()),
+      split: isForeign() ? (rate() > 0 ? round2(subtractedPart(cleanExpr()) / rate()) : 0) : round2(subtractedPart(cleanExpr()) * (S.pp ? 1.1 * 1.09 : 1)),
       sgd: sgd, shownDesc: (desc + (S.trip.tag && desc.toLowerCase().indexOf('#' + S.trip.tag.toLowerCase()) < 0 ? ' #' + S.trip.tag : '') + ' ' + note).trim(),
       shown: isForeign() ? fmtCur(S.fx.code, v) + ' (' + money(sgd) + ')' : money(sgd),
     };
@@ -1785,7 +1792,7 @@
   // v6.8, instant Add: the entry goes on the waiting list on the phone first (so closing the app right away can't lose it:
   // the next open sends it, and its cid stops it being written twice if the first send did get through). Then the screen
   // says Added straight away and the entry is sent on its own; the budget, Recent and Undo catch up when the script answers.
-  const inflight = {};
+  const inflight = {}, subCids = {};
   function send(e) {
     if (navigator.onLine === false) { S.busy = true; renderSubmit(); queueEntry(e); return; }
     inflight[e.cid] = true;
@@ -1804,16 +1811,20 @@
       })
       .catch(err => {
         delete inflight[e.cid];
-        if (isNet(err)) { renderAll(); toast('No signal, so it\'s saved on your phone. It sends by itself once you\'re back online.', 'info'); return; }
+        if (isNet(err) || /^HTTP \d|unexpected/i.test(err && err.message)) { renderAll(); toast(savedNote(isNet(err) ? 'No signal' : 'Google had a hiccup'), 'info'); return; }
         setQueue(queue().map(x => x.cid === e.cid ? Object.assign({}, x, { error: errText(err) }) : x));
         renderAll(); toast('Couldn\'t add it: ' + errText(err), 'err'); haptic(3);
       });
   }
 
+  function savedNote(why) {
+    return why + (qFailed ? ', and this phone couldn\'t save it. Keep the app open until it sends.' : ', so it\'s saved on your phone. It sends by itself.');
+  }
+
   function queueEntry(e) {
     const q = queue(); q.push(e); setQueue(q);
     S.busy = false; noteAdd(e); bumpStreak(e); resetForm(); renderAll(); flashDone('Saved on phone');
-    toast('No signal, so it\'s saved on your phone. It sends by itself once you\'re back online.', 'info');
+    toast(savedNote('No signal'), 'info');
     haptic(2);
   }
 
@@ -2187,10 +2198,11 @@
       return;
     }
     // logged in SGD, today, without the trip tag (old timestamps so the sticky currency/trip don't change)
-    const e = { cid: uid(), source: 'app', type: 'expense', amount: String(x.amount), category: x.cat, description: x.name, date: todayIso(),
+    const sk = S.state.month + '|' + x.name + '|' + x.cat;
+    const e = { cid: subCids[sk] || (subCids[sk] = uid()), source: 'app', type: 'expense', amount: String(x.amount), category: x.cat, description: x.name, date: todayIso(),
       currency: 'SGD', t: 1, trip: '', tripT: 0, sgd: x.amount };
     call('apiAdd', KEY, e, todayIso())
-      .then(r => { noteAdd(Object.assign({}, e, { description: x.name })); setState(r.state); renderSubs(); toast(r.message, 'undo'); haptic(2); })
+      .then(r => { delete subCids[sk]; noteAdd(Object.assign({}, e, { description: x.name })); setState(r.state); renderSubs(); toast(r.message, 'undo'); haptic(2); })
       .catch(err => { toast(errText(err), 'err'); renderSubs(); });
   }
 
@@ -2980,6 +2992,7 @@
   /* ---------- search ---------- */
   let searchTimer = null;
   function openSearch(noFocus) {
+    if (noFocus !== true && S.search.oneDay) { S.search.f = { cat: '', from: '', to: '', min: '', max: '' }; S.search.oneDay = false; }
     renderFilters();
     openSheet('searchSheet');
     renderSearch();
@@ -2995,7 +3008,7 @@
   function showRange() {
     const a = $('rgFrom').value, b = $('rgTo').value;
     if (!a || !b || a > b) { toast('Pick a first and last day.', 'err'); return; }
-    S.search.f = { cat: '', from: a, to: b, min: '', max: '' }; S.search.days = false;
+    S.search.f = { cat: '', from: a, to: b, min: '', max: '' }; S.search.days = false; S.search.oneDay = false;
     $('q').value = '';
     closeSheet('rangeSheet');
     openSearch(true);
@@ -3083,7 +3096,7 @@
     if (f === 'week') loadWeek(S.bd.week);
     if (f === 'bd') loadMonth(S.bd.key, true);
     if (f === 'year') loadYear(S.bd.year, true);
-    if (f === 'search') runSearch();
+    if (f === 'search') { runSearch(); refreshBd(); }
   }
 
   /* ---------- year in review ---------- */
@@ -3433,7 +3446,7 @@
     renderAll();
   });
   $('pp').addEventListener('click', () => { S.pp = !S.pp; renderAmount(); renderSubmit(); });
-  $('date').addEventListener('change', e => { S.date = e.target.value || todayIso(); renderAmount(); });
+  $('date').addEventListener('change', e => { S.date = e.target.value || todayIso(); S.dateDay = todayIso(); renderAmount(); });
   $('submit').addEventListener('click', submit);
   $('toastUndo').addEventListener('click', undo);
   $('toastExtra').addEventListener('click', () => { hideToast(); if (toastExtraFn) toastExtraFn(); });
@@ -3536,7 +3549,7 @@
   $('bdBody').addEventListener('click', e => {
     const c = e.target.closest('[data-cal]');
     if (!c) return;
-    S.search.f = { cat: '', from: c.dataset.cal, to: c.dataset.cal, min: '', max: '' }; S.search.days = false;
+    S.search.f = { cat: '', from: c.dataset.cal, to: c.dataset.cal, min: '', max: '' }; S.search.days = false; S.search.oneDay = true;
     $('q').value = '';
     openSearch(true);
   });
@@ -3772,7 +3785,7 @@
   });
   [['fCat', 'cat'], ['fFrom', 'from'], ['fTo', 'to'], ['fMin', 'min'], ['fMax', 'max']].forEach(([id, k]) => {
     const go = () => {
-      S.search.f[k] = k === 'min' || k === 'max' ? $(id).value.replace(/[$,\s]/g, '') : $(id).value;
+      S.search.oneDay = false; S.search.f[k] = k === 'min' || k === 'max' ? $(id).value.replace(/[$,\s]/g, '') : $(id).value;
       $('fBtn').textContent = activeFilters() ? 'Filters (' + activeFilters() + ')' : 'Filters';
       $('fBtn').classList.toggle('on', activeFilters() > 0);
       clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 450);
@@ -3894,7 +3907,7 @@
   $('ceDone').addEventListener('click', saveChips);
   $('pendList').addEventListener('click', e => {
     const b = e.target.closest('button[data-cid]'); if (!b) return;
-    if (inflight[b.dataset.cid]) { toast('Already sending. Delete it once it shows.', 'info'); return; }
+    if (inflight[b.dataset.cid] || inSync[b.dataset.cid]) { toast('Already sending. Delete it once it shows.', 'info'); return; }
     setQueue(queue().filter(x => x.cid !== b.dataset.cid)); renderAll();
     if (queue().length) openPend(); else closeSheets();
     toast('Removed from the waiting list.', 'info');
@@ -3909,7 +3922,7 @@
   setInterval(flush, 20000);   // anything still waiting to send is tried again every 20 seconds
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
-    if (S.date > todayIso() || (!S.expr && S.date !== todayIso())) S.date = todayIso();
+    if (S.date > todayIso() || (!S.expr && S.dateDay !== todayIso())) { S.date = S.dateDay = todayIso(); $('date').value = S.date; renderAmount(); }
     $('date').max = todayIso();
     load();
   });
