@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Expenses">
 <meta name="theme-color" content="#0f1117">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-TYyYp56j+pKHHq8e3/RQZI+3vImxxzXs0DaO6vBFjv8='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-00Zlb1yArBCsWfYXUE6c94XA+1DCVVn8BB4hwXFjYuA='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -1811,7 +1811,7 @@
       })
       .catch(err => {
         delete inflight[e.cid];
-        if (isNet(err) || /^HTTP \d|unexpected/i.test(err && err.message)) { renderAll(); toast(savedNote(isNet(err) ? 'No signal' : 'Google had a hiccup'), 'info'); return; }
+        if (isNet(err) || /^HTTP \d|sent back something unexpected/.test(err && err.message)) { renderAll(); toast(savedNote(isNet(err) ? 'No signal' : 'Google had a hiccup'), 'info'); return; }
         setQueue(queue().map(x => x.cid === e.cid ? Object.assign({}, x, { error: errText(err) }) : x));
         renderAll(); toast('Couldn\'t add it: ' + errText(err), 'err'); haptic(3);
       });
