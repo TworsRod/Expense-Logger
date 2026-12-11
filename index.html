@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Expenses">
 <meta name="theme-color" content="#0f1117">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-r8bmEqpP0afV/HczpBW9GOIxtRuHwWrNzQFuoxph8RM='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-0GvzUXo7W6uEEzazHizVzVYDrBdH/oe/Xv8BePkvLvA='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -704,6 +704,33 @@
   .cal button.d { background: color-mix(in srgb, var(--accent) var(--h), var(--raise)); }
   .cal button.d b { font-size: 11px; font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; }
   .cal button.d.pressed { transform: scale(.93); }
+  /* v7 dark luxury: soft depth instead of flat cards, mono labels, quiet blue glow. Colours unchanged. */
+  :root { --mono: ui-monospace, "SF Mono", Menlo, monospace; --hi: inset 0 1px 0 rgba(236,238,243,.08); --lift: 0 4px 24px rgba(0,0,0,.45); --glow: 69,96,240; }
+  body { background: transparent; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: radial-gradient(ellipse 120% 38% at 50% 100%, rgba(50,70,190,.18), transparent 70%); }
+  .month { font: 500 13px/1.3 var(--mono); letter-spacing: .06em; color: var(--accent-ink); }
+  .month::before { content: "["; } .month::after { content: "]"; }
+  .card-h h3 { font: 500 12px/1.3 var(--mono); letter-spacing: .06em; color: var(--accent-ink); }
+  .card-h h3::before { content: "["; } .card-h h3::after { content: "]"; }
+  .card { box-shadow: var(--hi), var(--lift); }
+  .cat, .icon-btn, .seg, .pad button { box-shadow: var(--hi); }
+  .safe, .tabbar button { font-family: var(--mono); }
+  .tabbar button { font-size: 10px; font-weight: 500; }
+  .bar i { background: linear-gradient(90deg, var(--accent-press), var(--accent-ink)); box-shadow: 0 0 6px rgba(var(--glow),.35); }
+  .pill[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 1px rgba(var(--glow),.55); }
+  .pill[aria-pressed="true"] .i, .pill[aria-pressed="true"] small { color: var(--accent-ink); }
+  .cat.on { background: var(--card); color: var(--text); box-shadow: var(--hi), 0 0 0 1px rgba(var(--glow),.55); }
+  .cat.on .ce { background: var(--accent-soft); color: var(--accent-ink); }
+  .cat.on .ce.ring { background: conic-gradient(var(--accent-ink) calc(var(--p) * 1%), #303754 0); }
+  .cat.on .ce.ring.over { background: var(--bad); }
+  .cat.on .ce.ring::before { background: #21294a; }
+  .cat.on .cs { color: var(--muted); } .cat.on .cs.over { color: var(--bad); }
+  .submit { background: var(--card); color: var(--text);
+    box-shadow: inset 0 0 0 1px rgba(var(--glow),.6), 0 0 6px rgba(var(--glow),.25), 0 0 18px rgba(var(--glow),.10); }
+  .submit.pressed { background: var(--raise); }
+  .submit:disabled, .submit.done, .submit.done:disabled { box-shadow: none; }
+  .cal button.d { background: color-mix(in srgb, var(--accent) calc(var(--h) * .5), var(--raise)); }
 </style>
 <style>
   #elSetup { position: fixed; inset: 0; z-index: 99; background: var(--bg); display: none; padding: 24px 16px; overflow: auto; }
@@ -798,7 +825,7 @@
     <div class="amount empty" id="amount"><span class="cur">$</span><span id="amountVal">0.00</span></div>
     <div class="pills">
       <label class="pill"><span id="dateLabel">Today</span><input type="date" id="date"></label>
-      <label class="pill" id="curPill"><span id="curLabel">🇸🇬 SGD</span><svg class="i" aria-hidden="true"><use href="#i-chev-d"/></svg><select id="cur" aria-label="Currency"></select></label>
+      <label class="pill" id="curPill"><span id="curLabel">SGD</span><svg class="i" aria-hidden="true"><use href="#i-chev-d"/></svg><select id="cur" aria-label="Currency"></select></label>
       <button class="pill" id="tripPill"><svg class="i" aria-hidden="true"><use href="#i-plane"/></svg>Trip</button>
       <button class="pill" id="pp" aria-pressed="false" aria-label="Add 10% service charge and 9% GST">+Tax</button>
       <button class="pill" id="spreadPill" aria-pressed="false" aria-label="Spread over months">Spread</button>
@@ -1405,7 +1432,7 @@
 
   function renderFx() {
     const info = curInfo(S.fx.code);
-    $('curLabel').textContent = info.flag + ' ' + info.code;
+    $('curLabel').textContent = info.code;
     $('curPill').classList.toggle('foreign', isForeign());
     $('cur').value = info.code;
     $('fx').hidden = !isForeign();
