@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Expenses">
 <meta name="theme-color" content="#0f1117">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-qhQV8xOT/zaXljXO2ZJb+AAb3+4CaTZCmUmmuTuCDVA='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-VngdBlB3jUIbeGoEF/1FMl86yRL9foIL2k7VQZS/8H4='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -486,6 +486,8 @@
     .iou-row .amt, .trip-row b, .trip-chip .amt, .trip-now b, .tsplit .cr-sub b, .mo-row b, .mo-row small, .big-row b, .sub-row .amt, .subs-total, .sel-bar .tot, .spark, .trend-vals, .pv, .cal button.d b, .cm td:not(:first-child), .dd-row b) { filter: blur(7px); }
   body.private .cal button.d { background: var(--raise); }
   body.private .tip { display: none !important; }
+  body.private .bal { filter: blur(7px); }
+  body.private :is(.bar, .meter, .tb) i { visibility: hidden; }
   /* the rings and the red "over" colour would still give the budget away */
   body.private .cat .ce.ring, body.private .cat .ce.ring.over { background: #303754; }
   body.private .cat.on .ce.ring, body.private .cat.on .ce.ring.over { background: #303754; }
@@ -1296,6 +1298,7 @@
   }, true);
 
   /* ---------- rendering ---------- */
+  function pv(t) { return '<span class="pv">' + t + '</span>'; }   // blurred when amounts are hidden
   function renderAll() {
     S.v = view();
     renderHeader(); renderBudget(); renderPending(); renderSubsBar(); renderAmount(); renderCats(); renderPicks(); renderRecent(); renderSubmit();
@@ -1326,13 +1329,13 @@
     renderSafe();
     if (!c) { if (!status) $('budgetText').textContent = 'Loading…'; return; }
     if (S.type === 'expense') {
-      $('budgetText').innerHTML = 'Spent <b>' + money(c.actual) + '</b> of ' + money(c.planned, true);
+      $('budgetText').innerHTML = 'Spent <b>' + money(c.actual) + '</b> of ' + pv(money(c.planned, true));
       if (!status) {
         const left = round2(c.planned - c.actual);
         right.innerHTML = left >= 0 ? '<b>' + money(left) + '</b> left' : '<b class="err">' + money(-left) + ' over</b>';
       }
     } else {
-      $('budgetText').innerHTML = 'Received <b>' + money(c.actual) + '</b> of ' + money(c.planned, true) + ' planned';
+      $('budgetText').innerHTML = 'Received <b>' + money(c.actual) + '</b> of ' + pv(money(c.planned, true)) + ' planned';
       if (!status) right.textContent = '';
     }
     const pct = c.planned > 0 ? Math.min(100, (c.actual / c.planned) * 100) : (c.actual > 0 ? 100 : 0);
@@ -1544,7 +1547,7 @@
       if (inflight[r.cid] || inSync[r.cid]) { toast('Already sending. Delete it once it shows.', 'info'); closeSwipe(); return; }
       const gone = queue().filter(x => x.cid === r.cid);
       setQueue(queue().filter(x => x.cid !== r.cid)); renderAll();
-      toast('Removed from the waiting list.', 'info', { label: 'Undo', fn: () => { hideToast(); setQueue(queue().concat(gone)); renderAll(); } }); return;
+      toast(removedNote(), 'info', { label: 'Undo', fn: () => { hideToast(); setQueue(queue().concat(gone)); renderAll(); } }); return;
     }
     if (navigator.onLine === false) { toast('Deleting needs signal.', 'err'); closeSwipe(); return; }
     btn.disabled = true; btn.textContent = '…';
@@ -1621,7 +1624,7 @@
   // The newer choice wins, whether it was made here or on another device
   function syncFx(server) {
     if (!server) return;
-    if ((server.t || 0) > (S.fx.t || 0)) { S.fx = { code: server.code, custom: server.custom || null, t: server.t }; saveFx(); }
+    if ((server.t || 0) > (S.fx.t || 0)) { S.fx = { code: server.code, custom: server.custom || null, t: server.t }; if (server.code !== 'SGD') S.pp = false; saveFx(); }
     else if ((S.fx.t || 0) > (server.t || 0)) pushFx();
   }
 
@@ -1637,7 +1640,7 @@
   }
   function errText(err) {
     const m = ((err && err.message) || String(err || 'Something went wrong')).replace(/^Exception:\s*/, '').replace(/^Error:\s*/, '');
-    if (/^HTTP 5\d\d|unexpected|^HTTP 4\d\d/i.test(m)) return 'Google had a hiccup. Try again in a moment.';
+    if (/^HTTP [45]\d\d|sent back something unexpected/i.test(m)) return 'Google had a hiccup. Try again in a moment.';
     if (/timed? ?out/i.test(m)) return 'Google took too long. Try again.';
     return m;
   }
@@ -1646,11 +1649,13 @@
     return '<div class="bd-msg">' + esc(msg) + '<button class="btn small retry" data-retry="' + what + '">Try again</button></div>';
   }
   let stateSeq = 0;
+  const subCids = {};   // one id per 'Log it', reused on retry
   function setState(st) {
     stateSeq++;
     S.state = st; save(st); syncFx(st.currency); syncTrip(st.trip);
     if (st.ious) setIous(st.ious);   // opening, a split bill and its undo bring the IOU totals along
     lastSync = Date.now();
+    (st.subs || []).forEach(x => { if (x.status === 'logged') delete subCids[st.month + '|' + x.name + '|' + x.cat]; });
     const k = keyOfLabel(st.month);
     if (k !== null) delete S.bd.cache[k];   // this month's breakdown is out of date now
     S.bd.wcache = {};
@@ -1660,7 +1665,7 @@
   // Opening the app is one trip: anything saved offline goes up, the fresh state and IOUs come back, and the
   // weekly settings backup is checked once a day. Coming back within a minute of the last sync doesn't sync again
   // (unless something is waiting to send), and a sync that's already on its way is shared rather than repeated.
-  let lastSync = 0, syncing = null, flushing = false;
+  let lastSync = 0, syncing = null, flushing = false, again = false;
   const inSync = {};   // cids on their way up inside a sync
   // v6.10: every open stores how long each part took (last 12 opens, on this phone only). Long-press the budget bar to see them.
   function recordTiming(sent, back, srv) {
@@ -1684,7 +1689,7 @@
   function backupDue() { return Date.now() - (Number(lsGet(BACKUP_STORE, 0)) || 0) >= 20 * 3600e3; }
   function load(done, force) {
     const fin = ok => { if (typeof done === 'function') done(ok); };
-    if (syncing) { syncing.then(fin); return; }
+    if (syncing) { if (force) again = true; syncing.then(fin); return; }
     const q = queue().filter(x => !x.error && !inflight[x.cid]).slice(0, 25);
     if (!force && !q.length && Date.now() - lastSync < 60000) { renderBudget(); fin(true); return; }   // redraw, so an Offline label from a brief drop clears
     renderBudget('Syncing…');
@@ -1697,8 +1702,7 @@
       .then(r => {
         if (TM.open) { TM.open = false; recordTiming(t1, Math.round(performance.now()), r.ms); }
         if (backup && r.backup !== null && r.backup !== undefined) lsSet(BACKUP_STORE, Date.now());
-        afterSent(r.sent || []);
-        if (stateSeq === seen) setState(r.state); else { stale = true; renderAll(); }
+        if (stateSeq === seen) { afterSent(r.sent || []); setState(r.state); } else { stale = true; renderAll(); }
         return true;
       })
       .catch(err => { renderAll(); renderBudget(isNet(err) ? 'Offline' : 'retry', true); console.error(err); return false; })
@@ -1707,7 +1711,9 @@
         q.forEach(x => { delete inSync[x.cid]; });
         if (q.length) renderPending();
         fin(ok);
-        if (ok && (stale || q.length === 25 && queue().some(x => !x.error && !inflight[x.cid]))) load(null, true);   // out of date, or more than 25 were waiting
+        const more = ok && (again || stale || q.length === 25 && queue().some(x => !x.error && !inflight[x.cid]));
+        again = false;
+        if (more) load(null, true);   // out of date, or more than 25 were waiting
         return ok;
       });
   }
@@ -1792,17 +1798,20 @@
   // v6.8, instant Add: the entry goes on the waiting list on the phone first (so closing the app right away can't lose it:
   // the next open sends it, and its cid stops it being written twice if the first send did get through). Then the screen
   // says Added straight away and the entry is sent on its own; the budget, Recent and Undo catch up when the script answers.
-  const inflight = {}, subCids = {};
+  const inflight = {};
   function send(e) {
     if (navigator.onLine === false) { S.busy = true; renderSubmit(); queueEntry(e); return; }
     inflight[e.cid] = true;
     setQueue(queue().concat([e]));
     noteAdd(e); bumpStreak(e); resetForm(); renderAll(); flashDone(); haptic(2);
+    const seen = stateSeq;
     call('apiAdd', KEY, e, todayIso())
       .then(r => {
+        const crossed = stateSeq !== seen;   // something else changed meanwhile, so this reply may be old
         delete inflight[e.cid];
         setQueue(queue().filter(x => x.cid !== e.cid));
         setState(r.state);
+        if (crossed) load(null, true);
         const alert = r.alerts && r.alerts.length;
         const iou = e.split > 0 && e.type === 'expense'
           ? { label: 'IOU ' + money(e.split), fn: () => openIous({ amount: e.split.toFixed(2), what: e.shownDesc || e.category }) } : null;
@@ -1811,12 +1820,13 @@
       })
       .catch(err => {
         delete inflight[e.cid];
-        if (isNet(err) || /^HTTP \d|sent back something unexpected/.test(err && err.message)) { renderAll(); toast(savedNote(isNet(err) ? 'No signal' : 'Google had a hiccup'), 'info'); return; }
+        if (isNet(err) || /^HTTP (5\d\d|429)|sent back something unexpected/.test(err && err.message)) { renderAll(); toast(savedNote(isNet(err) ? 'No signal' : 'Google had a hiccup'), 'info'); return; }
         setQueue(queue().map(x => x.cid === e.cid ? Object.assign({}, x, { error: errText(err) }) : x));
         renderAll(); toast('Couldn\'t add it: ' + errText(err), 'err'); haptic(3);
       });
   }
 
+  function removedNote() { return qFailed ? 'Removed, but this phone couldn\'t save that. It may come back.' : 'Removed from the waiting list.'; }
   function savedNote(why) {
     return why + (qFailed ? ', and this phone couldn\'t save it. Keep the app open until it sends.' : ', so it\'s saved on your phone. It sends by itself.');
   }
@@ -1947,6 +1957,7 @@
     renderChipsSheet();
   }
   function saveChips() {
+    stateSeq++;
     const c = S.chips;
     S.state.presets[c.type][c.cat] = { items: c.items, places: c.places };
     save(S.state);
@@ -1962,7 +1973,7 @@
     const q = queue();
     if (!q.length) return;
     $('pendList').innerHTML = q.map(e =>
-      '<li><div class="t"><div>' + esc(e.shown) + ' to ' + esc(e.category) + (e.shownDesc ? ', ' + esc(e.shownDesc) : '') + '</div>' +
+      '<li><div class="t"><div>' + pv(esc(e.shown)) + ' to ' + esc(e.category) + (e.shownDesc ? ', ' + esc(e.shownDesc) : '') + '</div>' +
       '<div class="note" style="margin:2px 0 0">' + esc(shortDate(e.date)) + '</div>' +
       (e.error ? '<div class="e">' + esc(e.error) + '</div>' : '') + '</div>' +
       '<button class="x" data-cid="' + esc(e.cid) + '" aria-label="Remove">' + ic('x') + '</button></li>').join('');
@@ -2140,7 +2151,7 @@
     const run = S.state.spreads || [];
     if (run.length) {
       h += '<h4>Running</h4>' + run.map(x => '<div class="iou-row"><div style="min-width:0"><div class="who">' + esc(x.name) + '</div><div class="what">' +
-        x.done + ' of ' + x.n + ' added, ' + money(x.total) + ' total</div></div><div class="amt">' + money(x.next) + '<small>/mo</small></div>' +
+        x.done + ' of ' + x.n + ' added, ' + pv(money(x.total)) + ' total</div></div><div class="amt">' + money(x.next) + '<small>/mo</small></div>' +
         '<button data-stop="' + esc(x.id) + '" style="color:var(--bad)">Stop</button></div>').join('');
     }
     $('spreadBody').innerHTML = h;
@@ -2350,7 +2361,7 @@
     // Summary
     h += '<div class="card bd-card"><div class="bd-label">Spent in ' + esc(d.name) + '</div>';
     h += '<div class="hero">' + money(e.actual) + '</div>';
-    h += '<div class="bd-sub">of ' + money(e.planned, true) + ' budget, ' +
+    h += '<div class="bd-sub">of ' + pv(money(e.planned, true)) + ' budget, ' +
       (left >= 0 ? '<b>' + money(left) + ' left</b>' : '<b class="over">' + money(-left) + ' over</b>') + '</div>';
     if (d.isCurrent && left > 0) {
       const dl = d.days - dayNow + 1;
@@ -2378,7 +2389,7 @@
         '<div class="meter" style="margin-top:2px"><i style="width:' + Math.max(2, ts.trip / all * 100).toFixed(1) + '%"></i></div>' +
         '<div class="cr-sub"><span>Trips <b>' + money(ts.trip) + '</b>, ' + tp + '%</span><span>Everyday <b>' + money(ts.everyday) + '</b>, ' + (100 - tp) + '%</span></div>' +
         '<h4>Trips</h4>' + ts.trips.map(t => '<button class="trip-row" data-tq="#' + esc(t.tag) + '"><span>#' + esc(t.tag) + '<small>' + t.n + (t.n === 1 ? ' entry' : ' entries') + '</small></span><b>' + money(t.total) + '</b></button>').join('') +
-        '<h4>By category</h4>' + ts.cats.map(c => '<div class="top-row"><span>' + esc(c.name) + '<span class="wk">everyday ' + money(c.everyday, true) + '</span></span><b>' + money(c.trip) + '</b>' +
+        '<h4>By category</h4>' + ts.cats.map(c => '<div class="top-row"><span>' + esc(c.name) + '<span class="wk">everyday ' + pv(money(c.everyday, true)) + '</span></span><b>' + money(c.trip) + '</b>' +
           '<span class="tb"><i style="width:' + Math.max(2, c.trip / ((c.trip + c.everyday) || 1) * 100).toFixed(1) + '%"></i></span></div>').join('') + '</div>';
     }
 
@@ -2408,14 +2419,14 @@
       let delta = '';
       if (prev && prev.cats && prev.cats[c.name] !== undefined) {
         const dd = round2(c.actual - prev.cats[c.name]);
-        if (Math.abs(dd) >= 0.01) delta = (dd > 0 ? '▲ ' : '▼ ') + money(Math.abs(dd), true) + ' vs ' + esc(prev.name.slice(0, 3));
+        if (Math.abs(dd) >= 0.01) delta = (dd > 0 ? '▲ ' : '▼ ') + pv(money(Math.abs(dd), true)) + ' vs ' + esc(prev.name.slice(0, 3));
       }
       const series = trend.cats[c.name];
       return '<div class="cat-row" data-trend="' + esc(c.name) + '"><div class="cr-top">' + catName(c.name, 'expense') + '<span class="cr-r">' + spark(series) +
         '<span><b>' + money(c.actual) + '</b>' + (c.planned > 0 ? ' <small>of ' + money(c.planned, true) + '</small>' : '') + '</span></span></div>' +
         (c.planned > 0 ? '<div class="meter"><i class="' + (over ? 'over' : '') + '" style="width:' + pct.toFixed(1) + '%"></i></div>' : '<div style="height:6px"></div>') +
         '<div class="cr-sub"><span>' + Math.round(c.actual / total * 100) + '% of spending' +
-        (over ? ', <span class="over">' + money(c.actual - c.planned) + ' over</span>' : c.planned > 0 ? ', ' + money(c.planned - c.actual) + ' left' : ', no budget') +
+        (over ? ', <span class="over">' + pv(money(c.actual - c.planned)) + ' over</span>' : c.planned > 0 ? ', ' + pv(money(c.planned - c.actual)) + ' left' : ', no budget') +
         '</span><span>' + delta + '</span></div>' +
         (S.bd.trendOpen[c.name] && series ? trendVals(trend.keys, series) : '') + '</div>';
     }).join('') : '<div class="bd-msg" style="padding:10px">Nothing spent yet.</div>';
@@ -2483,7 +2494,7 @@
       const v = daily[i - 1] || 0, iso = y + '-' + p2(m + 1) + '-' + p2(i);
       const cls = 'd' + (i > dayNow ? ' fut' : '') + (d.isCurrent && i === dayNow ? ' today' : '');
       if (v > 0) g += '<button class="' + cls + '" data-cal="' + iso + '" style="--h:' + Math.round(8 + v / max * 52) + '%" aria-label="' +
-        esc(shortDate(iso)) + ', ' + money(v) + '. Show entries"><span>' + i + '</span><b>' + money(Math.round(v), true) + '</b></button>';
+        esc(shortDate(iso)) + (S.priv ? '' : ', ' + money(v)) + '. Show entries"><span>' + i + '</span><b>' + money(Math.round(v), true) + '</b></button>';
       else g += '<div class="' + cls + '"><span>' + i + '</span></div>';
     }
     return '<div class="card bd-card"><div class="card-h"><h3>Calendar</h3></div><div class="cal">' + g + '</div></div>';
@@ -2623,6 +2634,7 @@
   function pushTrip() { return call('apiSetTrip', KEY, S.trip.tag, S.trip.t, S.trip.start, S.trip.allow, S.trip.end); }
   // start = the trip's first day, allow = its spending money (0 = none). Newest change wins, on the phone and the script.
   function setTrip(tag, allow, start) {
+    stateSeq++;
     const name = cleanTag(tag);
     S.trip = { tag: name, t: Date.now(), start: name ? (start || todayIso()) : '', allow: name && Number(allow) > 0 ? round2(Number(allow)) : 0, end: '' };
     saveTrip();
@@ -2661,7 +2673,7 @@
     c.hidden = !parts.length;
     c.classList.toggle('over', !!tv && tv.left !== null && tv.left < 0);
     c.innerHTML = '<span>' + parts.join(', ') + '</span>';
-    c.setAttribute('aria-label', 'Trip ' + S.trip.tag + ': ' + c.textContent);
+    c.setAttribute('aria-label', 'Trip ' + S.trip.tag + (S.priv ? '' : ': ' + c.textContent));
   }
   function openTrip() {
     const recent = ((S.state && S.state.trips) || []).filter(t => t.toLowerCase() !== S.trip.tag.toLowerCase());
@@ -2671,8 +2683,8 @@
       const tr = S.trip, tv = tripView();
       h += '<div class="trip-now">Tagging every entry <b>#' + esc(tr.tag) + '</b>' +
         (tv.day ? '<small>Day ' + tv.day + ', from ' + esc(shortDate(tr.start)) + '</small>' : '') +
-        (tv.spent !== null ? '<small><b>' + money(tv.spent) + '</b> spent' + (tv.day > 1 ? ', ' + money(tv.spent / tv.day) + ' a day' : '') + '</small>' : '') +
-        (tv.left !== null ? '<small>' + (tv.left >= 0 ? '<b>' + money(tv.left) + '</b> left of ' + money(tr.allow, true) : '<b class="over">' + money(-tv.left) + ' over</b> the ' + money(tr.allow, true) + ' allowance') + '</small>' : '') +
+        (tv.spent !== null ? '<small><b>' + pv(money(tv.spent)) + '</b> spent' + (tv.day > 1 ? ', ' + pv(money(tv.spent / tv.day)) + ' a day' : '') + '</small>' : '') +
+        (tv.left !== null ? '<small>' + (tv.left >= 0 ? '<b>' + pv(money(tv.left)) + '</b> left of ' + pv(money(tr.allow, true)) : '<b class="over">' + pv(money(-tv.left)) + ' over</b> the ' + pv(money(tr.allow, true)) + ' allowance') + '</small>' : '') +
         (tv.ended ? '<small class="over">Your last day was ' + esc(shortDate(tr.end)) + '. Still on? Tap End trip if it\'s over.</small>' : '') +
         (tv.quiet ? '<small>' + (tv.last ? 'Nothing on this trip since ' + esc(shortDate(tv.last)) : 'Nothing on this trip yet') + '. Still on? Tap End trip if it\'s over.</small>' : '') +
         (tv.before ? '<small>Booked before: <b>' + money(tv.before.total) + '</b>, ' + tv.before.n + (tv.before.n === 1 ? ' entry' : ' entries') + '</small>' : '') + '</div>' +
@@ -2725,7 +2737,7 @@
     $('tgGo').hidden = true; $('tgOut').textContent = 'Checking…';
     call('apiTagRange', KEY, g.tag, g.a, g.b, false, todayIso()).then(r => {
       S.tagCheck = g;
-      $('tgOut').textContent = r.n ? r.n + (r.n === 1 ? ' entry' : ' entries') + ', ' + money(r.total) + ', will get #' + g.tag + '.' + (r.skipped ? ' ' + r.skipped + ' too long to tag.' : '') : 'Nothing to tag in those dates.';
+      $('tgOut').innerHTML = r.n ? r.n + (r.n === 1 ? ' entry' : ' entries') + ', ' + pv(money(r.total)) + ', will get #' + esc(g.tag) + '.' + (r.skipped ? ' ' + r.skipped + ' too long to tag.' : '') : 'Nothing to tag in those dates.';
       $('tgGo').hidden = !r.n;
     }).catch(err => { $('tgOut').textContent = isNet(err) ? 'This needs signal.' : errText(err); });
   }
@@ -2748,6 +2760,7 @@
     return { open: [], paid: [], people: [], owed: 0, owe: 0, net: [] };
   }
   function setIous(st) {
+    stateSeq++;
     S.ious = st;
     try { localStorage.setItem(IOU_STORE, JSON.stringify(st)); } catch (e) {}
     renderIouBtn();
@@ -3002,7 +3015,7 @@
   /* v6.15: a custom date range is the search with only From and To filled in */
   function openRange() {
     const f = S.search.f, t = todayIso();
-    $('rgFrom').value = f.from || addDays(t, -29); $('rgTo').value = f.to || t;
+    $('rgFrom').value = !S.search.oneDay && f.from || addDays(t, -29); $('rgTo').value = !S.search.oneDay && f.to || t;
     openSheet('rangeSheet');
   }
   function showRange() {
@@ -3035,14 +3048,14 @@
     } else {
       h += '<div class="res-sum"><div class="res-top"><b>' + money(r.total) + '</b>' + (r.count ? '<button class="res-exp" id="sExport">Export</button>' : '') + '</div><span>' +
         r.count + (r.count === 1 ? ' entry' : ' entries') + ' over ' + r.months.length +
-        (r.months.length === 1 ? ' month' : ' months') + (r.income ? ', plus ' + money(r.income) + ' income' : '') + '</span>' +
+        (r.months.length === 1 ? ' month' : ' months') + (r.income ? ', plus ' + pv(money(r.income)) + ' income' : '') + '</span>' +
         (!r.query.trim() && (r.filters.from || r.filters.to) ? '<span>' + (r.filters.from ? esc(shortDate(r.filters.from)) : 'the start') + ' to ' + (r.filters.to ? esc(shortDate(r.filters.to)) : 'now') + '</span>' : '');
       if (r.trip) {
         const t = r.trip;
         h += '<div class="trip-sum"><small>#' + esc(t.tag) + ', ' + esc(shortDate(t.first)) + (t.first !== t.last ? ' to ' + esc(shortDate(t.last)) : '') + ', ' +
-          t.days + (t.days === 1 ? ' day' : ' days') + '</small><small>' + money(t.perDay) + ' a day on average' + (t.before ? ', not counting what was booked before' : '') + '</small>' +
-          (t.before ? '<small>Booked before: ' + money(t.before.total) + ', ' + t.before.n + (t.before.n === 1 ? ' entry' : ' entries') + ', ' + esc(shortDate(t.before.first)) + (t.before.first !== t.before.last ? ' to ' + esc(shortDate(t.before.last)) : '') + '</small>' : '') +
-          (t.fx.length ? '<small>In local money: ' + t.fx.map(f => esc(f.code) + ' ' + f.amount.toLocaleString('en-GB', { maximumFractionDigits: 2 })).join(', ') + '</small>' : '') +
+          t.days + (t.days === 1 ? ' day' : ' days') + '</small><small>' + pv(money(t.perDay)) + ' a day on average' + (t.before ? ', not counting what was booked before' : '') + '</small>' +
+          (t.before ? '<small>Booked before: ' + pv(money(t.before.total)) + ', ' + t.before.n + (t.before.n === 1 ? ' entry' : ' entries') + ', ' + esc(shortDate(t.before.first)) + (t.before.first !== t.before.last ? ' to ' + esc(shortDate(t.before.last)) : '') + '</small>' : '') +
+          (t.fx.length ? '<small>In local money: ' + t.fx.map(f => esc(f.code) + ' ' + pv(f.amount.toLocaleString('en-GB', { maximumFractionDigits: 2 }))).join(', ') + '</small>' : '') +
           '<div class="trip-acts"><button class="res-exp" id="tripDays" aria-expanded="' + !!S.search.days + '">Day by day</button><button class="res-exp" id="tripCopy">Copy summary</button></div>' +
           (S.search.days ? tripDays(t).map(d => '<div class="dd-row"><span>' + esc(shortDate(d.date)) + (d.n ? ', ' + d.n + (d.n === 1 ? ' entry' : ' entries') : '') + '</span><b>' + (d.n ? money(d.total) : 'nothing') + '</b></div>').join('') : '') + '</div>';
       }
@@ -3131,7 +3144,7 @@
     const n = d.months.filter(m => m.spent > 0).length || 1;
     const left = round2(d.planned - d.spent);
     let h = '<div class="card bd-card"><div class="bd-label">Spent in ' + d.year + '</div><div class="hero">' + money(d.spent) + '</div>' +
-      '<div class="bd-sub">of ' + money(d.planned, true) + ' budgeted, ' + (left >= 0 ? '<b>' + money(left) + ' under</b>' : '<b class="over">' + money(-left) + ' over</b>') + '</div>' +
+      '<div class="bd-sub">of ' + pv(money(d.planned, true)) + ' budgeted, ' + (left >= 0 ? '<b>' + money(left) + ' under</b>' : '<b class="over">' + money(-left) + ' over</b>') + '</div>' +
       '<div class="bd-sub">Income minus spending: <b class="' + (d.income - d.spent >= 0 ? '' : 'over') + '">' + (d.income - d.spent >= 0 ? '+' : '−') + money(Math.abs(d.income - d.spent)).replace('−', '') + '</b></div>' +
       '<div class="bd-stats"><div><span>Per month</span><b>' + money(d.spent / n, true) + '</b><small>average</small></div>' +
       '<div><span>Income</span><b>' + money(d.income, true) + '</b><small>received</small></div>' +
@@ -3150,7 +3163,7 @@
         (c.planned > 0 ? ' <small>of ' + money(c.planned, true) + '</small>' : '') + '</span></div>' +
         (c.planned > 0 ? '<div class="meter"><i class="' + (over ? 'over' : '') + '" style="width:' + pct.toFixed(1) + '%"></i></div>' : '<div style="height:6px"></div>') +
         '<div class="cr-sub"><span>' + Math.round(c.actual / total * 100) + '% of spending' + (over ? ', <span class="over">' + money(c.actual - c.planned) + ' over</span>' : '') +
-        '</span><span>' + money(c.actual / n, true) + '/month</span></div></div>';
+        '</span><span>' + pv(money(c.actual / n, true)) + '/month</span></div></div>';
     }).join('') : '<div class="bd-msg" style="padding:10px">Nothing spent yet.</div>') + '</div>';
     const tp = d.top || { items: [], places: [] };
     const list = S.bd.tab === 'items' ? tp.items : tp.places;
@@ -3180,7 +3193,7 @@
     const W = 300, H = 84, lo = Math.min(...ms.map(m => m.end)), hi = Math.max(...ms.map(m => m.end)), span = hi - lo || 1;
     const x = i => 12 + i / (ms.length - 1) * (W - 24), y = v => 10 + (1 - (v - lo) / span) * (H - 24);
     const pts = ms.map((m, i) => x(i).toFixed(1) + ',' + y(m.end).toFixed(1));
-    const svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="bal" role="img" aria-label="Balance at the end of each month, from ' + money(ms[0].end) + ' to ' + money(ms[ms.length - 1].end) + '">' +
+    const svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="bal" role="img" aria-label="Balance at the end of each month' + (S.priv ? '' : ', from ' + money(ms[0].end) + ' to ' + money(ms[ms.length - 1].end)) + '">' +
       '<polyline points="' + pts.join(' ') + '" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>' +
       ms.map((m, i) => '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(m.end).toFixed(1) + '" r="3" fill="var(--blue)"/>').join('') + '</svg>';
     return '<div class="card bd-card"><div class="card-h"><h3>Balance</h3></div>' + svg +
@@ -3283,7 +3296,7 @@
     const left = round2(d.planned - d.actual);
     const big = d.days.slice().sort((a, b) => b.spent - a.spent)[0];
     let h = '<div class="card bd-card"><div class="bd-label">Spent ' + (isThis ? 'this week' : 'in the week of ' + esc(shortDate(w))) + '</div><div class="hero">' + money(d.actual) + '</div>';
-    h += '<div class="bd-sub">of ' + money(d.planned, true) + ' weekly budget, ' + (left >= 0 ? '<b>' + money(left) + ' left</b>' : '<b class="over">' + money(-left) + ' over</b>') + '</div>';
+    h += '<div class="bd-sub">of ' + pv(money(d.planned, true)) + ' weekly budget, ' + (left >= 0 ? '<b>' + money(left) + ' left</b>' : '<b class="over">' + money(-left) + ' over</b>') + '</div>';
     if (isThis && left > 0) { const dl = 7 - elapsed + 1; h += '<div class="bd-sub">≈ <span class="pv">' + money(left / dl) + '</span>/day for the last ' + dl + (dl === 1 ? ' day' : ' days') + '</div>'; }
     h += '<div class="bd-stats"><div><span>Per day</span><b>' + money(d.actual / Math.max(1, elapsed), true) + '</b><small>average</small></div>' +
       '<div><span>Biggest day</span><b>' + (big.spent > 0 ? money(big.spent, true) : '–') + '</b><small>' + (big.spent > 0 ? esc(dayName(big.iso)) : 'nothing yet') + '</small></div>' +
@@ -3298,7 +3311,7 @@
       return '<div class="cat-row"><div class="cr-top">' + catName(c.name, 'expense') + '<span><b>' + money(c.actual) + '</b>' +
         (c.planned > 0 ? ' <small>of ' + money(c.planned, true) + '</small>' : '') + '</span></div>' +
         (c.planned > 0 ? '<div class="meter"><i class="' + (over ? 'over' : '') + '" style="width:' + pct.toFixed(1) + '%"></i></div>' : '<div style="height:6px"></div>') +
-        '<div class="cr-sub"><span>' + Math.round(c.actual / total * 100) + '% of the week' + (over ? ', <span class="over">' + money(c.actual - c.planned) + ' over</span>' : c.planned > 0 ? ', ' + money(c.planned - c.actual) + ' left' : '') + '</span></div></div>';
+        '<div class="cr-sub"><span>' + Math.round(c.actual / total * 100) + '% of the week' + (over ? ', <span class="over">' + pv(money(c.actual - c.planned)) + ' over</span>' : c.planned > 0 ? ', ' + pv(money(c.planned - c.actual)) + ' left' : '') + '</span></div></div>';
     }).join('') : '<div class="bd-msg" style="padding:10px">Nothing spent this week.</div>') + '</div>';
     if (d.entries.length) {
       h += '<div class="card bd-card"><div class="card-h"><h3>Entries</h3></div>';
@@ -3910,7 +3923,7 @@
     if (inflight[b.dataset.cid] || inSync[b.dataset.cid]) { toast('Already sending. Delete it once it shows.', 'info'); return; }
     setQueue(queue().filter(x => x.cid !== b.dataset.cid)); renderAll();
     if (queue().length) openPend(); else closeSheets();
-    toast('Removed from the waiting list.', 'info');
+    toast(removedNote(), 'info');
   });
   $('pendSend').addEventListener('click', () => {
     const q = queue(); q.forEach(x => { delete x.error; }); setQueue(q);
