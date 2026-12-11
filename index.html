@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Expenses">
 <meta name="theme-color" content="#0f1117">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-00Zlb1yArBCsWfYXUE6c94XA+1DCVVn8BB4hwXFjYuA='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-qhQV8xOT/zaXljXO2ZJb+AAb3+4CaTZCmUmmuTuCDVA='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -2354,7 +2354,7 @@
       (left >= 0 ? '<b>' + money(left) + ' left</b>' : '<b class="over">' + money(-left) + ' over</b>') + '</div>';
     if (d.isCurrent && left > 0) {
       const dl = d.days - dayNow + 1;
-      h += '<div class="bd-sub">≈ ' + money(left / dl) + '/day for the last ' + dl + (dl === 1 ? ' day' : ' days') + '</div>';
+      h += '<div class="bd-sub">≈ <span class="pv">' + money(left / dl) + '</span>/day for the last ' + dl + (dl === 1 ? ' day' : ' days') + '</div>';
     }
     let vs = '<b>–</b><small>no earlier month</small>';
     if (prev) {
@@ -2368,7 +2368,7 @@
     }
     h += '<div class="bd-stats"><div><span>vs ' + esc(prev ? prev.name.split(' ')[0] : 'last month') + '</span>' + vs + '</div>' +
       '<div><span>Income</span><b>' + money(inc.actual, true) + '</b><small>received</small></div>' +
-      '<div><span>Balance</span><b>' + money(d.end, true) + '</b><small>from ' + money(d.start, true) + '</small></div></div></div>';
+      '<div><span>Balance</span><b>' + money(d.end, true) + '</b><small>from <span class="pv">' + money(d.start, true) + '</span></small></div></div></div>';
 
     // Trips and everyday: where the month's spending went (all of it still counts toward the budget)
     const ts = d.tripSplit;
@@ -3135,7 +3135,7 @@
       '<div class="bd-sub">Income minus spending: <b class="' + (d.income - d.spent >= 0 ? '' : 'over') + '">' + (d.income - d.spent >= 0 ? '+' : '−') + money(Math.abs(d.income - d.spent)).replace('−', '') + '</b></div>' +
       '<div class="bd-stats"><div><span>Per month</span><b>' + money(d.spent / n, true) + '</b><small>average</small></div>' +
       '<div><span>Income</span><b>' + money(d.income, true) + '</b><small>received</small></div>' +
-      '<div><span>Balance</span><b>' + money(d.end, true) + '</b><small>from ' + money(d.start, true) + '</small></div></div></div>';
+      '<div><span>Balance</span><b>' + money(d.end, true) + '</b><small>from <span class="pv">' + money(d.start, true) + '</span></small></div></div></div>';
     h += '<div class="card bd-card"><div class="card-h"><h3>Income vs spending</h3></div><div class="legend"><span><i class="sw" style="border-top-width:8px;border-color:var(--blue);width:10px"></i>Spent</span>' +
       '<span><i class="sw" style="border-top-width:8px;border-color:var(--teal);width:10px"></i>Income</span>' +
       '<span><i class="sw" style="border-top-width:8px;border-color:var(--crit);width:10px"></i>Over budget</span><span><i class="sw" style="border-color:var(--text)"></i>Budget</span></div>' +
@@ -3284,7 +3284,7 @@
     const big = d.days.slice().sort((a, b) => b.spent - a.spent)[0];
     let h = '<div class="card bd-card"><div class="bd-label">Spent ' + (isThis ? 'this week' : 'in the week of ' + esc(shortDate(w))) + '</div><div class="hero">' + money(d.actual) + '</div>';
     h += '<div class="bd-sub">of ' + money(d.planned, true) + ' weekly budget, ' + (left >= 0 ? '<b>' + money(left) + ' left</b>' : '<b class="over">' + money(-left) + ' over</b>') + '</div>';
-    if (isThis && left > 0) { const dl = 7 - elapsed + 1; h += '<div class="bd-sub">≈ ' + money(left / dl) + '/day for the last ' + dl + (dl === 1 ? ' day' : ' days') + '</div>'; }
+    if (isThis && left > 0) { const dl = 7 - elapsed + 1; h += '<div class="bd-sub">≈ <span class="pv">' + money(left / dl) + '</span>/day for the last ' + dl + (dl === 1 ? ' day' : ' days') + '</div>'; }
     h += '<div class="bd-stats"><div><span>Per day</span><b>' + money(d.actual / Math.max(1, elapsed), true) + '</b><small>average</small></div>' +
       '<div><span>Biggest day</span><b>' + (big.spent > 0 ? money(big.spent, true) : '–') + '</b><small>' + (big.spent > 0 ? esc(dayName(big.iso)) : 'nothing yet') + '</small></div>' +
       '<div><span>Income</span><b>' + money(d.income, true) + '</b><small>received</small></div></div></div>';
