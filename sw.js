@@ -6,9 +6,10 @@ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Pr
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;   // Google calls never go through here
-  e.respondWith(caches.open(NAME).then(c => c.match(e.request, { ignoreSearch: true }).then(hit => {
-    const fresh = fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit);
-    e.waitUntil(fresh);   // let the background refresh finish writing the cache
-    return hit || fresh;
-  })));
+  const got = caches.open(NAME).then(c => c.match(e.request, { ignoreSearch: true }).then(hit => {
+    const fresh = fetch(e.request, { cache: 'no-cache' }).then(r => r.ok ? c.put(e.request, r.clone()).then(() => r) : r).catch(() => hit);
+    return { hit, fresh };
+  }));
+  e.respondWith(got.then(x => x.hit || x.fresh));
+  e.waitUntil(got.then(x => x.fresh));   // let the background refresh finish writing the cache
 });
