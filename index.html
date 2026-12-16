@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html>
+<html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Expenses">
@@ -201,8 +201,8 @@
   .toast { bottom: calc(70px + env(safe-area-inset-bottom)); }
   body[data-tab="activity"] .first > :not(.top), body[data-tab="more"] .first, body:not([data-tab="activity"]) .recent, .morev { display: none; }
   body[data-tab="more"] .morev { display: block; }
-  .morev h2 { font-size: 24px; font-weight: 700; letter-spacing: -.4px; margin: 6px 2px 4px; }
-  .morev h4 { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 4px 8px; }
+  .morev h1 { font-size: 24px; font-weight: 700; letter-spacing: -.4px; margin: 6px 2px 4px; }
+  .morev h2 { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 4px 8px; }
   .more-list { background: var(--card); border-radius: 18px; overflow: hidden; }
   .more-list button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 15px 16px; font-size: 17px; text-align: left; border-top: 1px solid var(--line); }
   .more-list button:first-child { border-top: 0; }
@@ -212,7 +212,7 @@
   .more-list button.pressed { background: var(--chip); }
   .bar .tick { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px; background: var(--warn); }
   .recent-head { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 8px; }
-  .recent h3 { font-size: 18px; font-weight: 700; letter-spacing: -.3px; margin: 0; }
+  .recent h2 { font-size: 18px; font-weight: 700; letter-spacing: -.3px; margin: 0; }
   .recent .hint { font-size: 12px; color: var(--muted); }
   .recent ul { list-style: none; margin: 0; padding: 0 0 4px; background: var(--card); border-radius: 18px; overflow: hidden; }
   .recent li { display: flex; align-items: center; gap: 12px; padding: 9px 14px; cursor: pointer; transition: background-color .09s; }
@@ -494,6 +494,12 @@
   body.private .cat .cs.over { color: var(--muted); }
   body.private .cat.on .cs.over { color: var(--muted); }
   /* bigger tap areas without moving anything: an invisible layer reaching past the edges of each small button */
+  .sr-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* Back and the month arrows also reach 44pt without moving anything */
+  .back, .arrow { position: relative; }
+  .back::after, .arrow::after { content: ""; position: absolute; }
+  .back::after { inset: -3px -4px; }
+  .arrow::after { inset: -2px; }
   .toast button, .iou-btn, .iou-row button, .card-h > button, .card-h .cr-r button, .pick { position: relative; }
   .toast button::after, button.pill::after, .iou-btn::after, .iou-row button::after, .card-h > button::after, .card-h .cr-r button::after,
     .pick::after { content: ""; position: absolute; }
@@ -600,7 +606,7 @@
     background: #272b36; border-radius: 16px; padding: 9px 10px 9px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
   .sel-bar .n { flex: 1; min-width: 0; font-size: 14px; }
   .sel-bar .tot { display: block; font-size: 12px; color: var(--muted); }
-  .sel-bar select { width: 104px; height: 36px; border-radius: 9px; background: var(--chip); border: 0; padding: 0 8px; font-size: 14px; color: var(--text); -webkit-appearance: none; appearance: none; }
+  .sel-bar select { width: 104px; height: 36px; border-radius: 9px; background: var(--chip); border: 0; padding: 0 8px; font-size: 16px; color: var(--text); -webkit-appearance: none; appearance: none; }
   .sel-bar button { height: 36px; padding: 0 11px; border-radius: 9px; background: var(--chip); font-size: 14px; font-weight: 650; }
   .sel-bar .del { color: var(--bad); } .sel-bar .del.confirm { background: var(--crit); color: #fff; }
   .view.selecting .view-inner { padding-bottom: 110px; }
@@ -631,7 +637,7 @@
   .fix-row .nm { font-size: 15px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .fix-row .sub { font-size: 12px; color: var(--muted); }
   .fix-row .sub s { color: var(--bad); text-decoration: none; }
-  .fix-row input { height: 36px; border: 1px solid var(--line); background: var(--bg); border-radius: 9px; padding: 0 8px; font-size: 15px;
+  .fix-row input { height: 36px; border: 1px solid var(--line); background: var(--bg); border-radius: 9px; padding: 0 8px; font-size: 16px;
     color: var(--text); -webkit-appearance: none; appearance: none; max-width: 128px; }
   .fix-row.off .nm, .fix-row.off .sub, .fix-row.off input { opacity: .45; }
   .ck { width: 22px; height: 22px; border-radius: 11px; border: 1.5px solid var(--muted); }
@@ -739,7 +745,7 @@
   #elSetup { position: fixed; inset: 0; z-index: 99; background: var(--bg); display: none; padding: 24px 16px; overflow: auto; }
   #elSetup h1 { font-size: 22px; margin: 28px 0 8px; font-weight: 600; }
   #elSetup p { color: var(--muted); line-height: 1.45; margin: 0 0 14px; font-size: 15px; }
-  #elSetup textarea { width: 100%; min-height: 96px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 12px; font: 15px/1.4 -apple-system, system-ui, sans-serif; resize: none; }
+  #elSetup textarea { width: 100%; min-height: 96px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 12px; font: 16px/1.4 -apple-system, system-ui, sans-serif; resize: none; }
   #elSetup button { margin-top: 12px; width: 100%; padding: 14px; border: 0; border-radius: 14px; background: var(--accent); color: #fff; font: 600 16px -apple-system, system-ui, sans-serif; }
   #elSetup button:active { background: var(--accent-press); }
   #elSetup .el-help { font-size: 14px; }
@@ -800,8 +806,9 @@
     <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
   </svg>
   <div class="ptr" id="ptr" aria-hidden="true"><span><i id="ptrIc">↓</i> <b id="ptrTx">Pull to refresh</b></span></div>
-  <div class="first">
+  <main><div class="first">
   <header class="top">
+    <h1 class="sr-h">Expense Logger</h1>
     <div id="month" class="month">Expenses</div>
     <div class="top-right">
       <button class="icon-btn" id="eye" aria-label="Hide amounts" aria-pressed="false" hidden><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg></button>
@@ -845,7 +852,7 @@
 
   <section class="desc">
     <div class="desc-row">
-      <input id="desc" type="text" placeholder="Description (optional)" autocomplete="off" autocorrect="off" enterkeyhint="done" maxlength="120">
+      <input id="desc" type="text" aria-label="Description (optional)" placeholder="Description (optional)" autocomplete="off" autocorrect="off" enterkeyhint="done" maxlength="120">
       <button class="clear-desc" id="clearDesc" aria-label="Clear description" hidden><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
     <div class="picks sugg" id="sugg" hidden></div>
@@ -864,13 +871,13 @@
   </div>
 
   <section class="recent">
-    <div class="recent-head"><h3 id="recentTitle">Recent</h3><span class="rh-btns"><button class="iou-btn" id="actSearch"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>Search</button><button class="iou-btn" id="iouBtn">IOUs</button></span></div>
+    <div class="recent-head"><h2 id="recentTitle">Recent</h2><span class="rh-btns"><button class="iou-btn" id="actSearch"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>Search</button><button class="iou-btn" id="iouBtn">IOUs</button></span></div>
     <ul id="recent"></ul>
     <button class="more" id="more" hidden>Show all</button>
   </section>
 
 
-<section class="morev" id="moreView" aria-label="More"><h2>More</h2><h4>Money</h4><div class="more-list"><button id="moreIou"><svg class="i" aria-hidden="true"><use href="#i-iou"/></svg>IOUs<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button><button id="moreTrip"><svg class="i" aria-hidden="true"><use href="#i-plane"/></svg>Trips<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button><button id="moreSubs"><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg>Subscriptions<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button></div><h4>Your sheet</h4><div class="more-list"><button id="moreCats"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg>Edit categories and budgets<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button><button id="moreTidy"><svg class="i" aria-hidden="true"><use href="#i-broom"/></svg>Tidy up<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button></div><h4>App</h4><div class="more-list"><button id="morePriv"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg>Hide amounts<em id="morePrivState">Off</em></button></div></section>
+<section class="morev" id="moreView" aria-label="More"><h1>More</h1><h2>Money</h2><div class="more-list"><button id="moreIou"><svg class="i" aria-hidden="true"><use href="#i-iou"/></svg>IOUs<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button><button id="moreTrip"><svg class="i" aria-hidden="true"><use href="#i-plane"/></svg>Trips<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button><button id="moreSubs"><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg>Subscriptions<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button></div><h2>Your sheet</h2><div class="more-list"><button id="moreCats"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg>Edit categories and budgets<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button><button id="moreTidy"><svg class="i" aria-hidden="true"><use href="#i-broom"/></svg>Tidy up<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button></div><h2>App</h2><div class="more-list"><button id="morePriv"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg>Hide amounts<em id="morePrivState">Off</em></button></div></section></main>
   <nav class="tabbar" id="tabbar" aria-label="Main"><button data-tab="log" class="on" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Log</button><button data-tab="activity"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Activity</button><button data-tab="insights"><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg>Insights</button><button data-tab="more"><svg class="i" aria-hidden="true"><use href="#i-dots"/></svg>More</button></nav>
 
   <div class="toast hide" id="toast"><span id="toastMsg"></span><span class="toast-acts"><button id="toastExtra" hidden></button><button id="toastUndo">Undo</button></span></div>
