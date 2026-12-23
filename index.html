@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Expenses">
 <meta name="theme-color" content="#0f1117">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-VngdBlB3jUIbeGoEF/1FMl86yRL9foIL2k7VQZS/8H4='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-aDyoBu50j1TJu7Y743AusqY6HYm/dGMBPUw2V6u9o4A='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -880,7 +880,7 @@
 <section class="morev" id="moreView" aria-label="More"><h1>More</h1><h2>Money</h2><div class="more-list"><button id="moreIou"><svg class="i" aria-hidden="true"><use href="#i-iou"/></svg>IOUs<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button><button id="moreTrip"><svg class="i" aria-hidden="true"><use href="#i-plane"/></svg>Trips<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button><button id="moreSubs"><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg>Subscriptions<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button></div><h2>Your sheet</h2><div class="more-list"><button id="moreCats"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg>Edit categories and budgets<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button><button id="moreTidy"><svg class="i" aria-hidden="true"><use href="#i-broom"/></svg>Tidy up<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button></div><h2>App</h2><div class="more-list"><button id="morePriv"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg>Hide amounts<em id="morePrivState">Off</em></button></div></section></main>
   <nav class="tabbar" id="tabbar" aria-label="Main"><button data-tab="log" class="on" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Log</button><button data-tab="activity"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Activity</button><button data-tab="insights"><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg>Insights</button><button data-tab="more"><svg class="i" aria-hidden="true"><use href="#i-dots"/></svg>More</button></nav>
 
-  <div class="toast hide" id="toast"><span id="toastMsg"></span><span class="toast-acts"><button id="toastExtra" hidden></button><button id="toastUndo">Undo</button></span></div>
+  <div class="toast hide" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><span class="toast-acts"><button id="toastExtra" hidden></button><button id="toastUndo">Undo</button></span></div>
 
   <!-- Double-check sheet -->
   <div class="sheet-wrap" id="warnSheet"><div class="sheet warn">
@@ -1100,6 +1100,8 @@
   function marketRate() { const f = S.state && S.state.fx; return f && f.rates ? (f.rates[S.fx.code] || 0) : 0; }
   function rate() { return isForeign() ? (S.fx.custom || marketRate()) : 1; }
   function fmtCur(code, n) { const c = curInfo(code); const v = round2(n); return c.symbol + group(v.toFixed(v % 1 === 0 ? c.dp : 2)); }
+  // a comma-decimal keypad types 12,50: read that as 12.50 (three digits after a comma stay a thousands comma)
+  function dec(v) { return String(v == null ? '' : v).trim().replace(/^(\d+),(\d{1,2})$/, '$1.$2'); }
   function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   // v6.3: line icons instead of emojis. Categories are matched by name, and anything unknown gets its first letter.
@@ -1487,7 +1489,7 @@
           ring = ' ring' + (cls ? ' over' : '') + '" style="--p:' + pct.toFixed(1);   // ring round the icon = budget used
         } else if (k.actual > 0) sub = money(k.actual, true) + ' spent';
       } else if (k.actual > 0) sub = money(k.actual, true) + ' in';
-      return '<button class="cat' + (k.name === S.cat ? ' on' : '') + '" data-cat="' + esc(k.name) + '">' +
+      return '<button class="cat' + (k.name === S.cat ? ' on' : '') + '" aria-pressed="' + (k.name === S.cat) + '" data-cat="' + esc(k.name) + '">' +
         '<span class="ce' + ring + '">' + catIcon(k.name, S.type) + '</span><span><b>' + esc(k.name) + '</b>' +
         '<span class="cs ' + cls + '">' + (sub ? esc(sub) : '&nbsp;') + '</span></span></button>';
     }).join('') + '<button class="cat manage" id="manageCats" aria-label="Edit categories"><span class="ce">' + ic('pencil') + '</span><span><b>Edit</b><span class="cs">categories</span></span></button>';
@@ -1521,7 +1523,7 @@
         const tot = c.daily && c.daily[day] !== undefined ? c.daily[day] : sum(list.filter(x => x.date === day));
         h += '<li class="day-h"><span>' + esc(niceDate(day)) + '</span><span class="dt">' + money(tot) + '</span></li>';
       }
-      h += '<li class="e' + (r.wait ? ' wait' : '') + '" data-i="' + r.i + '"><button class="del" data-del="' + r.i + '" tabindex="-1">Delete</button>' +
+      h += '<li class="e' + (r.wait ? ' wait' : '') + '" data-i="' + r.i + '" role="button" tabindex="0"><button class="del" data-del="' + r.i + '" tabindex="-1" aria-hidden="true">Delete</button>' +
         '<div class="row"><span class="ic">' + catIcon(r.cat, S.type) + '</span><div class="t"><div class="d">' + esc(r.desc || r.cat) + '</div><div class="m">' +
         (r.wait ? (r.error ? ic('alert') + 'Couldn\'t send. Tap to see why' : ic('clock') + 'Waiting for signal') : esc(r.cat)) +
         '</div></div><div class="a">' + money(r.amount) + '</div></div></li>';
@@ -1641,6 +1643,8 @@
       EL.call(fn, args).then(resolve, reject);
     });
   }
+  // Busy replies that a retry fixes: these keep an entry waiting instead of parking it as refused
+  function isTransient(m) { return /lock|too many|try again|server is busy/i.test((m && m.message) || String(m || '')); }
   function isNet(err) {
     const m = (err && err.message) || String(err || '');
     return navigator.onLine === false || /network|connection|HTTP 0|failed to fetch|timed? ?out|load failed/i.test(m);
@@ -1660,6 +1664,7 @@
   function setState(st) {
     stateSeq++;
     S.state = st; save(st); syncFx(st.currency); syncTrip(st.trip);
+    if (S.cat && st[S.type] && st[S.type].cats && !st[S.type].cats.some(c => c.name === S.cat)) S.cat = null;   // renamed or removed on another device
     if (st.ious) setIous(st.ious);   // opening, a split bill and its undo bring the IOU totals along
     lastSync = Date.now();
     (st.subs || []).forEach(x => { if (x.status === 'logged') delete subCids[st.month + '|' + x.name + '|' + x.cat]; });
@@ -1729,7 +1734,7 @@
     if (!sent.length) return;
     const okIds = sent.filter(x => x.ok).map(x => x.cid);
     const q = queue();
-    sent.filter(x => !x.ok).forEach(x => { const it = q.find(y => y.cid === x.cid); if (it) it.error = x.error; });
+    sent.filter(x => !x.ok && !isTransient(x.error)).forEach(x => { const it = q.find(y => y.cid === x.cid); if (it) it.error = x.error; });
     setQueue(q.filter(x => okIds.indexOf(x.cid) < 0));
     if (okIds.length === 1) toast('Sent: ' + sent.find(x => x.ok).message, 'info');
     else if (okIds.length > 1) toast('Sent ' + okIds.length + ' entries saved on your phone.', 'info');
@@ -1822,6 +1827,7 @@
         const alert = r.alerts && r.alerts.length;
         const iou = e.split > 0 && e.type === 'expense'
           ? { label: 'IOU ' + money(e.split), fn: () => openIous({ amount: e.split.toFixed(2), what: e.shownDesc || e.category }) } : null;
+        S.undoCid = e.cid;
         toast(r.message, alert ? 'undo alert' : 'undo', iou);
         if (alert) haptic(3);
       })
@@ -1854,7 +1860,7 @@
   function undo() {
     hideToast();
     renderBudget('Undoing…');
-    call('apiUndo', KEY, todayIso())
+    call('apiUndo', KEY, todayIso(), S.undoCid || '')
       .then(r => { setState(r.state); toast(r.message, 'info'); })
       .catch(err => { renderBudget(); toast(errText(err), 'err'); });
   }
@@ -1898,7 +1904,7 @@
   }
 
   function saveEdit() {
-    const ch = { amount: $('eAmount').value, description: $('eDesc').value, category: $('eCat').value, date: $('eDate').value };
+    const ch = { amount: dec($('eAmount').value), description: $('eDesc').value, category: $('eCat').value, date: $('eDate').value };
     $('eSave').disabled = true; $('eSave').textContent = 'Saving…';
     call('apiEdit', KEY, S.edit.ref, ch, todayIso())
       .then(r => { closeSheet('editSheet'); setState(r.state); afterEdit(); toast(r.message, 'info', undoAction('apiUndoEdit', r.undo)); haptic(2); })
@@ -2220,7 +2226,7 @@
     const e = { cid: subCids[sk] || (subCids[sk] = uid()), source: 'app', type: 'expense', amount: String(x.amount), category: x.cat, description: x.name, date: todayIso(),
       currency: 'SGD', t: 1, trip: '', tripT: 0, sgd: x.amount };
     call('apiAdd', KEY, e, todayIso())
-      .then(r => { delete subCids[sk]; noteAdd(Object.assign({}, e, { description: x.name })); setState(r.state); renderSubs(); toast(r.message, 'undo'); haptic(2); })
+      .then(r => { delete subCids[sk]; noteAdd(Object.assign({}, e, { description: x.name })); setState(r.state); renderSubs(); S.undoCid = e.cid; toast(r.message, 'undo'); haptic(2); })
       .catch(err => { toast(errText(err), 'err'); renderSubs(); });
   }
 
@@ -2714,7 +2720,7 @@
     $('tripBody').innerHTML = h;
     openSheet('tripSheet');
   }
-  function allowIn() { const el = $('tripAllowIn'); const v = el ? Number(String(el.value).replace(/[^0-9.]/g, '')) : 0; return v > 0 ? v : 0; }
+  function allowIn() { const el = $('tripAllowIn'); const v = el ? Number(dec(el.value).replace(/[^0-9.]/g, '')) : 0; return v > 0 ? v : 0; }
   function startTrip(name, withAllow) {
     const tag = cleanTag(name);
     if (!tag) { toast('Give the trip a name (letters and numbers).', 'err'); return; }
@@ -2771,7 +2777,7 @@
     S.ious = st;
     try { localStorage.setItem(IOU_STORE, JSON.stringify(st)); } catch (e) {}
     renderIouBtn();
-    if ($('iouSheet').classList.contains('open')) renderIous();
+    if ($('iouSheet').classList.contains('open')) { S.iouDraft = readIouDraft(); renderIous(); }
   }
   function loadIous() { if (navigator.onLine !== false) call('apiIous', KEY).then(setIous).catch(() => {}); }
   function renderIouBtn() {
@@ -2814,7 +2820,7 @@
   }
   function readIouDraft() {
     if (!$('iouWho')) return S.iouDraft;
-    return { person: $('iouWho').value.trim(), amount: $('iouAmt').value.trim(), what: $('iouWhat').value.trim(), mine: !!(S.iouDraft && S.iouDraft.mine) };
+    return { person: $('iouWho').value.trim(), amount: dec($('iouAmt').value), what: $('iouWhat').value.trim(), mine: !!(S.iouDraft && S.iouDraft.mine) };
   }
   function renderIous() {
     const st = S.ious || { open: [], paid: [], people: [], owed: 0, owe: 0, net: [] };
@@ -3458,6 +3464,10 @@
   $('desc').addEventListener('blur', () => setTimeout(() => { $('sugg').hidden = true; }, 150));
   $('sugg').addEventListener('pointerdown', e => e.preventDefault());   // keep the keyboard up until a pick
   $('sugg').addEventListener('click', e => { const b = e.target.closest('[data-sg]'); if (b) pickSugg(Number(b.dataset.sg)); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeSheets();
+    else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('li.e[role="button"]')) { e.preventDefault(); e.target.click(); }
+  });
   $('desc').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
   $('clearDesc').addEventListener('click', () => { $('desc').value = ''; S.what = null; S.where = null; renderPicks(); });
   $('seg').addEventListener('click', e => {
@@ -3773,7 +3783,7 @@
       if (!to || to === c.name) { inp.value = c.name; return; }
       catOp({ action: 'rename', name: c.name, to: to });
     } else {
-      const v = inp.value.replace(/[$,\s]/g, '');
+      const v = dec(inp.value).replace(/[$,\s]/g, '');
       if (v !== '' && !(Number(v) >= 0)) { toast('Type a number for the budget.', 'err'); inp.value = c.planned || ''; return; }
       if (Number(v || 0) === Number(c.planned || 0)) return;
       catOp({ action: 'budget', name: c.name, planned: v || '0' });
@@ -3790,7 +3800,7 @@
     if (e.target.closest('#mcAdd')) {
       const name = $('mcName').value.trim();
       if (!name) { toast('Give it a name.', 'err'); return; }
-      catOp({ action: 'add', name: name, planned: $('mcBudget').value.replace(/[$,\s]/g, '') || '0' });
+      catOp({ action: 'add', name: name, planned: dec($('mcBudget').value).replace(/[$,\s]/g, '') || '0' });
     }
   });
   $('selMove').addEventListener('change', e => { if (e.target.value) bulk('category', e.target.value); });
@@ -3805,7 +3815,7 @@
   });
   [['fCat', 'cat'], ['fFrom', 'from'], ['fTo', 'to'], ['fMin', 'min'], ['fMax', 'max']].forEach(([id, k]) => {
     const go = () => {
-      S.search.oneDay = false; S.search.f[k] = k === 'min' || k === 'max' ? $(id).value.replace(/[$,\s]/g, '') : $(id).value;
+      S.search.oneDay = false; S.search.f[k] = k === 'min' || k === 'max' ? dec($(id).value).replace(/[$,\s]/g, '') : $(id).value;
       $('fBtn').textContent = activeFilters() ? 'Filters (' + activeFilters() + ')' : 'Filters';
       $('fBtn').classList.toggle('on', activeFilters() > 0);
       clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 450);
@@ -3857,7 +3867,7 @@
   $('cur').innerHTML = CURRENCIES.map(c => '<option value="' + c.code + '">' + c.flag + ' ' + c.code + ' – ' + esc(c.name) + '</option>').join('');
   $('cur').addEventListener('change', e => { setFx(e.target.value, null); renderAll(); retryRate(true); });
   $('rate').addEventListener('input', e => {
-    const v = parseFloat(e.target.value.replace(/,/g, ''));
+    const v = parseFloat(dec(e.target.value).replace(/,/g, ''));
     S.fx = { code: S.fx.code, custom: v > 0 ? v : null, t: Date.now() };
     saveFx(); pushFx(); renderFx(); renderSubmit();
   });
@@ -3943,7 +3953,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
     if (S.date > todayIso() || (!S.expr && S.dateDay !== todayIso())) { S.date = S.dateDay = todayIso(); $('date').value = S.date; renderAmount(); }
-    $('date').max = todayIso();
+    $('date').max = todayIso(); $('date').value = S.date; renderAmount();
     load();
   });
 
@@ -3956,7 +3966,7 @@
 
   resetForm();
   S.state = restore();
-  renderAll();
+  try { renderAll(); } catch (err) { console.error(err); S.state = null; }   // a bad saved state mustn't stop the first sync repairing it
   TM.drawn = Math.round(performance.now());
   load(null, true);
 </script>
