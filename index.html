@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Expenses">
 <meta name="theme-color" content="#0f1117">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-aDyoBu50j1TJu7Y743AusqY6HYm/dGMBPUw2V6u9o4A='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-bXHZBgKY7cO8+tXG+j2OLzQ1qVjSvCE/12DU3Xcb7Y0='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -608,6 +608,12 @@
   .sel-bar .tot { display: block; font-size: 12px; color: var(--muted); }
   .sel-bar select { width: 104px; height: 36px; border-radius: 9px; background: var(--chip); border: 0; padding: 0 8px; font-size: 16px; color: var(--text); -webkit-appearance: none; appearance: none; }
   .sel-bar button { height: 36px; padding: 0 11px; border-radius: 9px; background: var(--chip); font-size: 14px; font-weight: 650; }
+.lbl { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
+  .dim { color: var(--muted); }
+  .hist-row { display: flex; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .hist-act { min-width: 62px; color: var(--muted); font-size: 12px; }
+  .hist-t { flex: 1; min-width: 0; } .hist-t small { display: block; color: var(--muted); font-size: 12px; }
+  #catsBody select { height: 38px; border-radius: 9px; background: var(--chip); border: 0; padding: 0 8px; font-size: 16px; color: var(--text); min-width: 0; flex: 1; }
   .sel-bar .del { color: var(--bad); } .sel-bar .del.confirm { background: var(--crit); color: #fff; }
   .view.selecting .view-inner { padding-bottom: 110px; }
   /* description suggestions */
@@ -871,13 +877,13 @@
   </div>
 
   <section class="recent">
-    <div class="recent-head"><h2 id="recentTitle">Recent</h2><span class="rh-btns"><button class="iou-btn" id="actSearch"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>Search</button><button class="iou-btn" id="iouBtn">IOUs</button></span></div>
+    <div class="recent-head"><h2 id="recentTitle">Recent</h2><span class="rh-btns"><button class="iou-btn" id="actSelect">Select</button><button class="iou-btn" id="actSearch"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>Search</button><button class="iou-btn" id="iouBtn">IOUs</button></span></div>
     <ul id="recent"></ul>
     <button class="more" id="more" hidden>Show all</button>
   </section>
 
 
-<section class="morev" id="moreView" aria-label="More"><h1>More</h1><h2>Money</h2><div class="more-list"><button id="moreIou"><svg class="i" aria-hidden="true"><use href="#i-iou"/></svg>IOUs<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button><button id="moreTrip"><svg class="i" aria-hidden="true"><use href="#i-plane"/></svg>Trips<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button><button id="moreSubs"><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg>Subscriptions<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button></div><h2>Your sheet</h2><div class="more-list"><button id="moreCats"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg>Edit categories and budgets<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button><button id="moreTidy"><svg class="i" aria-hidden="true"><use href="#i-broom"/></svg>Tidy up<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button></div><h2>App</h2><div class="more-list"><button id="morePriv"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg>Hide amounts<em id="morePrivState">Off</em></button></div></section></main>
+<section class="morev" id="moreView" aria-label="More"><h1>More</h1><h2>Money</h2><div class="more-list"><button id="moreIou"><svg class="i" aria-hidden="true"><use href="#i-iou"/></svg>IOUs<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button><button id="moreTrip"><svg class="i" aria-hidden="true"><use href="#i-plane"/></svg>Trips<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button><button id="moreSubs"><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg>Subscriptions<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button></div><h2>Your sheet</h2><div class="more-list"><button id="moreCats"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg>Edit categories and budgets<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button><button id="moreHist"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>History<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button><button id="moreTidy"><svg class="i" aria-hidden="true"><use href="#i-broom"/></svg>Tidy up<svg class="i" aria-hidden="true"><use href="#i-chev-r"/></svg></button></div><h2>App</h2><div class="more-list"><button id="morePriv"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg>Hide amounts<em id="morePrivState">Off</em></button></div></section></main>
   <nav class="tabbar" id="tabbar" aria-label="Main"><button data-tab="log" class="on" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Log</button><button data-tab="activity"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>Activity</button><button data-tab="insights"><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg>Insights</button><button data-tab="more"><svg class="i" aria-hidden="true"><use href="#i-dots"/></svg>More</button></nav>
 
   <div class="toast hide" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><span class="toast-acts"><button id="toastExtra" hidden></button><button id="toastUndo">Undo</button></span></div>
@@ -948,6 +954,7 @@
     <div class="sel-bar" id="selBar" hidden>
       <div class="n"><b id="selN">0 selected</b><span class="tot" id="selTot"></span></div>
       <select id="selMove" aria-label="Move to category"></select>
+      <button id="selEdit">Edit</button>
       <button class="del" id="selDel">Delete</button>
       <button id="selDone">Done</button>
     </div>
@@ -989,6 +996,21 @@
   <div class="sheet-wrap" id="iouSheet"><div class="sheet tall">
     <div class="sheet-head"><h2>IOUs</h2><button class="x" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
     <div class="scroll" id="iouBody"></div>
+  </div></div>
+
+  <div class="sheet-wrap" id="massSheet"><div class="sheet">
+    <div class="sheet-head"><h2>Edit selected</h2><button class="x" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="scroll">
+      <label class="lbl" for="massDate">New date</label>
+      <div class="add-row"><input id="massDate" type="date"><button class="btn small primary" id="massDateGo">Change date</button></div>
+      <label class="lbl" for="massTag" id="massTagL">Trip tag</label>
+      <div class="add-row"><input id="massTag" placeholder="e.g. Tokyo" maxlength="30" autocomplete="off"><button class="btn small primary" id="massTagGo">Add tag</button></div>
+    </div>
+  </div></div>
+
+  <div class="sheet-wrap" id="histSheet"><div class="sheet tall">
+    <div class="sheet-head"><h2>History</h2><button class="x" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="scroll" id="histBody"></div>
   </div></div>
 
   <!-- Tidy up: dates, names, settings backup -->
@@ -2233,7 +2255,7 @@
   /* ---------- manage categories ---------- */
   function openCats(type) {
     if (!S.state) return;
-    S.catsType = type || S.type;
+    S.catsType = type || S.type; S.sug = null;
     renderCatsSheet(); openSheet('catsSheet');
   }
   function renderCatsSheet() {
@@ -2246,8 +2268,37 @@
       '<button class="x" data-rm="' + i + '" aria-label="Remove ' + esc(c.name) + '"' + (c.actual > 0 ? ' disabled' : '') + '>' + ic('x') + '</button></div>').join('');
     h += '<h4>Add one</h4><div class="add-row"><input id="mcName" placeholder="e.g. Subscriptions" autocomplete="off" maxlength="30">' +
       '<input id="mcBudget" inputmode="decimal" placeholder="$" style="max-width:84px" autocomplete="off"><button class="btn small primary" id="mcAdd">Add</button></div>';
+    const opts = side.cats.map(c => '<option>' + esc(c.name) + '</option>').join('');
+    h += '<h4>Move budget</h4><div class="add-row"><select id="mvFrom" aria-label="From">' + opts + '</select><select id="mvTo" aria-label="To">' + opts + '</select>' +
+      '<input id="mvAmt" inputmode="decimal" placeholder="$" style="max-width:72px" autocomplete="off"><button class="btn small primary" id="mvGo">Move</button></div>';
+    h += '<h4>Suggested budgets</h4>' + (S.sug ? sugHtml() : '<button class="btn small" id="sugGo">Suggest from the last 3 months</button>');
     h += '<p class="note">Changes ' + esc(S.state.month) + ' and every month after it. Renaming also renames this month\'s entries. A category with spending this month can\'t be removed.</p>';
     $('catsBody').innerHTML = h;
+  }
+  function sugHtml() {
+    const sg = S.sug;
+    if (!sg.items.length) return '<p class="note">Not enough spending in the last 3 months yet.</p>';
+    return '<div class="note">Average of the last ' + sg.months + ' months, rounded up to $5.</div>' + sg.items.map(x =>
+      '<div class="mc-row" style="grid-template-columns:1fr auto auto"><span>' + esc(x.name) + '</span><span class="dim">' + money(x.planned) + '</span><b>' + money(x.suggested) + '</b></div>').join('') +
+      '<div class="add-row"><button class="btn small primary" id="sugApply">Use these</button><button class="btn small" id="sugClear">Cancel</button></div>';
+  }
+  function undoBudget(r, rev) {
+    if (!r.was && !rev) return null;
+    return { label: 'Undo', fn: () => { hideToast(); catOp(rev || { action: 'budgets', items: r.was }); } };
+  }
+  function openHist() {
+    openSheet('histSheet');
+    $('histBody').innerHTML = '<div class="bd-msg">Loading…</div>';
+    call('apiHistory', KEY, 100).then(r => {
+      let day = null, h = '';
+      r.rows.forEach(x => {
+        const d = x.when.slice(0, 10);
+        if (d !== day) { day = d; h += '<h4>' + esc(niceDate(d)) + '</h4>'; }
+        h += '<div class="hist-row"><span class="hist-act">' + esc(x.action) + '</span><span class="hist-t">' + esc(x.desc || x.cat || x.details || x.month) +
+          (x.cat && x.desc ? '<small>' + esc(x.cat) + '</small>' : '') + '</span>' + (x.amount != null ? '<b>' + money(x.amount) + '</b>' : '') + '</div>';
+      });
+      $('histBody').innerHTML = h || '<div class="bd-msg">Nothing yet. Adds, edits and deletes show up here.</div>';
+    }).catch(err => { $('histBody').innerHTML = '<div class="bd-msg">' + esc(errText(err)) + '</div>'; });
   }
   function catOp(op) {
     if (navigator.onLine === false) { toast('Changing categories needs signal.', 'err'); renderCatsSheet(); return; }
@@ -2256,7 +2307,8 @@
       .then(r => {
         if (op.action === 'rename' && S.cat === op.name) S.cat = r.state[op.type].cats.some(c => c.name === op.to.trim()) ? op.to.trim() : null;
         if (op.action === 'remove' && S.cat === op.name) S.cat = null;
-        S.bd.cache = {}; setState(r.state); renderCatsSheet(); toast(r.message, 'info'); haptic(2);
+        S.bd.cache = {}; S.sug = null; setState(r.state); renderCatsSheet();
+        toast(r.message, 'info', op.action === 'budgets' && r.was ? undoBudget(r) : op.action === 'moveBudget' && !op.isUndo ? undoBudget(r, { action: 'moveBudget', name: op.to, to: op.name, amount: op.amount, isUndo: true }) : null); haptic(2);
       })
       .catch(err => { toast(errText(err), 'err'); renderCatsSheet(); });
   }
@@ -2556,17 +2608,17 @@
     $('selN').textContent = ents.length + ' selected';
     $('selTot').textContent = ents.length ? money(sum(ents)) : 'Tap entries to pick them';
     $('selMove').innerHTML = '<option value="">Move to…</option>' + d[sel.type].cats.map(c => '<option>' + esc(c.name) + '</option>').join('');
-    $('selMove').disabled = !ents.length; $('selDel').disabled = !ents.length;
+    $('selMove').disabled = !ents.length; $('selDel').disabled = !ents.length; $('selEdit').disabled = !ents.length;
     $('selDel').textContent = 'Delete'; $('selDel').classList.remove('confirm');
   }
-  function bulk(action, category) {
+  function bulk(action, category, extra) {
     const sel = S.bd.sel, d = S.bd.data, ents = selEntries();
     if (!ents.length) return;
     if (navigator.onLine === false) { toast('That needs signal.', 'err'); renderSelBar(); return; }
-    $('selDel').disabled = true; $('selMove').disabled = true;
+    $('selDel').disabled = true; $('selMove').disabled = true; $('selEdit').disabled = true;
     const items = ents.map(x => ({ row: x.row, sig: sigOf(x) }));
-    call('apiBulk', KEY, { id: d.id, type: sel.type, items: items, action: action, category: category }, todayIso())
-      .then(r => { clearSel(); setState(r.state); loadMonth(S.bd.key, true); toast(r.message, 'info', undoAction('apiRestore', r.undo)); haptic(2); })
+    call('apiBulk', KEY, Object.assign({ id: d.id, type: sel.type, items: items, action: action, category: category }, extra || {}), todayIso())
+      .then(r => { clearSel(); closeSheet('massSheet'); setState(r.state); loadMonth(S.bd.key, true); toast(r.message, 'info', undoAction(r.undoFn || 'apiRestore', r.undo)); haptic(2); })
       .catch(err => { toast(errText(err), 'err'); renderSelBar(); });
   }
 
@@ -3506,6 +3558,33 @@
   $('moreSubs').addEventListener('click', openSubs);
   $('moreCats').addEventListener('click', () => openCats());
   $('moreTidy').addEventListener('click', openTidy);
+  $('moreHist').addEventListener('click', openHist);
+  $('actSelect').addEventListener('click', () => {
+    if (!S.state) return;
+    openBd(); S.bd.sel = { type: S.type, rows: {} }; renderBd();
+  });
+  $('selEdit').addEventListener('click', () => {
+    const e = selEntries()[0]; if (!e) return;
+    $('massDate').value = e.date; $('massTag').value = '';
+    const ex = S.bd.sel.type === 'expense';
+    $('massTag').parentNode.hidden = !ex; $('massTagL').hidden = !ex;
+    openSheet('massSheet');
+  });
+  $('massDateGo').addEventListener('click', () => { if ($('massDate').value) bulk('date', undefined, { date: $('massDate').value }); });
+  $('massTagGo').addEventListener('click', () => { const t = $('massTag').value.trim(); if (t) bulk('tag', undefined, { tag: t }); });
+  $('catsBody').addEventListener('click', e => {
+    const id = e.target.id;
+    if (id === 'mvGo') {
+      const amt = Number(dec($('mvAmt').value));
+      catOp({ action: 'moveBudget', name: $('mvFrom').value, to: $('mvTo').value, amount: amt });
+    } else if (id === 'sugGo') {
+      e.target.disabled = true;
+      call('apiBudgetSuggest', KEY, S.catsType, todayIso()).then(r => { S.sug = r; renderCatsSheet(); })
+        .catch(err => { toast(errText(err), 'err'); renderCatsSheet(); });
+    } else if (id === 'sugApply') {
+      catOp({ action: 'budgets', items: S.sug.items.map(x => ({ name: x.name, planned: x.suggested })) });
+    } else if (id === 'sugClear') { S.sug = null; renderCatsSheet(); }
+  });
   $('morePriv').addEventListener('click', togglePriv);
   $('tripPill').addEventListener('click', openTrip);
   $('tripChip').addEventListener('click', openTrip);
