@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Expenses">
 <meta name="theme-color" content="#0f1117">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-bDkffHOET1VHczwugIHD59CdSuTyl+OIzqiyoh2J4gI='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4=' 'sha256-dI8QoeUW0gkk51nZazSHRdRViyQDzVbRCshjtdye+z0='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -610,6 +610,8 @@
   .sel-bar button { height: 36px; padding: 0 11px; border-radius: 9px; background: var(--chip); font-size: 14px; font-weight: 650; }
 .lbl { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
   .dim { color: var(--muted); }
+  .sug-row { grid-template-columns: 24px 1fr auto auto; min-height: 44px; }
+  .sug-row input { width: 20px; height: 20px; accent-color: var(--accent); }
   .hist-row { display: flex; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
   .hist-act { min-width: 62px; color: var(--muted); font-size: 12px; }
   .hist-t { flex: 1; min-width: 0; } .hist-t small { display: block; color: var(--muted); font-size: 12px; }
@@ -1161,6 +1163,8 @@
     return d ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : iso;
   }
   function shortDate(iso) { const d = parseIso(iso); return d ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : iso; }
+  // adds the year once a date is from an earlier year
+  function yearDate(iso) { const y = String(iso).slice(0, 4); return shortDate(iso) + (y < todayIso().slice(0, 4) ? ' ' + y : ''); }
   function monthLabel(iso) { const d = parseIso(iso); return d ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : ''; }
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function keyOfLabel(label) {
@@ -2280,7 +2284,7 @@
     const sg = S.sug;
     if (!sg.items.length) return '<p class="note">Not enough spending in the last 3 months yet.</p>';
     return '<div class="note">Average of the last ' + sg.months + ' months, rounded up to $5.</div>' + sg.items.map(x =>
-      '<div class="mc-row" style="grid-template-columns:1fr auto auto"><span>' + esc(x.name) + '</span><span class="dim">' + money(x.planned) + '</span><b>' + money(x.suggested) + '</b></div>').join('') +
+      '<label class="mc-row sug-row"><input type="checkbox" checked data-sug><span>' + esc(x.name) + '</span><span class="dim">' + money(x.planned) + '</span><b>' + money(x.suggested) + '</b></label>').join('') +
       '<div class="add-row"><button class="btn small primary" id="sugApply">Use these</button><button class="btn small" id="sugClear">Cancel</button></div>';
   }
   function undoBudget(r, rev) {
@@ -2288,19 +2292,29 @@
     const type = S.catsType;
     return { label: 'Undo', fn: () => { hideToast(); catOp(rev || { action: 'budgets', type: type, items: r.was }); } };
   }
+  const HIST_STORE = 'expense-logger-history-v1';
+  function renderHist(rows) {
+    const thisYear = todayIso().slice(0, 4);
+    let day = null, h = '';
+    rows.forEach(x => {
+      const d = x.when.slice(0, 10);
+      if (d !== day) { day = d; h += '<h4>' + esc(niceDate(d)) + (d.slice(0, 4) < thisYear ? ' ' + d.slice(0, 4) : '') + '</h4>'; }
+      h += '<div class="hist-row"><span class="hist-act">' + esc(x.action) + '</span><span class="hist-t">' + esc(x.desc || x.cat || x.details || x.month) +
+        (x.cat && x.desc ? '<small>' + esc(x.cat) + '</small>' : '') + '</span>' + (x.amount != null ? '<b>' + money(x.amount) + '</b>' : '') + '</div>';
+    });
+    $('histBody').innerHTML = h || '<div class="bd-msg">Nothing yet. Adds, edits and deletes show up here.</div>';
+  }
   function openHist() {
     openSheet('histSheet');
-    $('histBody').innerHTML = '<div class="bd-msg">Loading…</div>';
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem(HIST_STORE) || 'null'); } catch (e) {}
+    if (Array.isArray(last)) renderHist(last); else $('histBody').innerHTML = '<div class="bd-msg">Loading…</div>';
     call('apiHistory', KEY, 100).then(r => {
-      let day = null, h = '';
-      r.rows.forEach(x => {
-        const d = x.when.slice(0, 10);
-        if (d !== day) { day = d; h += '<h4>' + esc(niceDate(d)) + '</h4>'; }
-        h += '<div class="hist-row"><span class="hist-act">' + esc(x.action) + '</span><span class="hist-t">' + esc(x.desc || x.cat || x.details || x.month) +
-          (x.cat && x.desc ? '<small>' + esc(x.cat) + '</small>' : '') + '</span>' + (x.amount != null ? '<b>' + money(x.amount) + '</b>' : '') + '</div>';
-      });
-      $('histBody').innerHTML = h || '<div class="bd-msg">Nothing yet. Adds, edits and deletes show up here.</div>';
-    }).catch(err => { $('histBody').innerHTML = '<div class="bd-msg">' + esc(errText(err)) + '</div>'; });
+      try { localStorage.setItem(HIST_STORE, JSON.stringify(r.rows)); } catch (e) {}
+      renderHist(r.rows);
+    }).catch(err => {
+      if (Array.isArray(last)) toast(errText(err), 'err'); else $('histBody').innerHTML = '<div class="bd-msg">' + esc(errText(err)) + '</div>';
+    });
   }
   function catOp(op) {
     if (navigator.onLine === false) { toast('Changing categories needs signal.', 'err'); renderCatsSheet(); return; }
@@ -3109,17 +3123,17 @@
     let h = '';
     if (!r.query.trim() && !r.filtered) {
       h += '<h4 style="margin-top:2px">Trips</h4>';
-      h += r.trips.length ? r.trips.map(t => '<button class="trip-row" data-q="#' + esc(t.tag) + '"><span>#' + esc(t.tag) + '<small>' + esc(shortDate(t.first)) +
-        (t.first !== t.last ? ' – ' + esc(shortDate(t.last)) : '') + ', ' + t.n + (t.n === 1 ? ' entry' : ' entries') + '</small></span><b>' + money(t.total) + '</b></button>').join('')
+      h += r.trips.length ? r.trips.map(t => '<button class="trip-row" data-q="#' + esc(t.tag) + '"><span>#' + esc(t.tag) + '<small>' + esc(yearDate(t.first)) +
+        (t.first !== t.last ? ' – ' + esc(yearDate(t.last)) : '') + ', ' + t.n + (t.n === 1 ? ' entry' : ' entries') + '</small></span><b>' + money(t.total) + '</b></button>').join('')
         : '<p class="note">No trips yet. Start one with Trip on the main screen.</p>';
     } else {
       h += '<div class="res-sum"><div class="res-top"><b>' + money(r.total) + '</b>' + (r.count ? '<button class="res-exp" id="sExport">Export</button>' : '') + '</div><span>' +
         r.count + (r.count === 1 ? ' entry' : ' entries') + ' over ' + r.months.length +
         (r.months.length === 1 ? ' month' : ' months') + (r.income ? ', plus ' + pv(money(r.income)) + ' income' : '') + '</span>' +
-        (!r.query.trim() && (r.filters.from || r.filters.to) ? '<span>' + (r.filters.from ? esc(shortDate(r.filters.from)) : 'the start') + ' to ' + (r.filters.to ? esc(shortDate(r.filters.to)) : 'now') + '</span>' : '');
+        (!r.query.trim() && (r.filters.from || r.filters.to) ? '<span>' + (r.filters.from ? esc(yearDate(r.filters.from)) : 'the start') + ' to ' + (r.filters.to ? esc(yearDate(r.filters.to)) : 'now') + '</span>' : '');
       if (r.trip) {
         const t = r.trip;
-        h += '<div class="trip-sum"><small>#' + esc(t.tag) + ', ' + esc(shortDate(t.first)) + (t.first !== t.last ? ' to ' + esc(shortDate(t.last)) : '') + ', ' +
+        h += '<div class="trip-sum"><small>#' + esc(t.tag) + ', ' + esc(yearDate(t.first)) + (t.first !== t.last ? ' to ' + esc(yearDate(t.last)) : '') + ', ' +
           t.days + (t.days === 1 ? ' day' : ' days') + '</small><small>' + pv(money(t.perDay)) + ' a day on average' + (t.before ? ', not counting what was booked before' : '') + '</small>' +
           (t.before ? '<small>Booked before: ' + pv(money(t.before.total)) + ', ' + t.before.n + (t.before.n === 1 ? ' entry' : ' entries') + ', ' + esc(shortDate(t.before.first)) + (t.before.first !== t.before.last ? ' to ' + esc(shortDate(t.before.last)) : '') + '</small>' : '') +
           (t.fx.length ? '<small>In local money: ' + t.fx.map(f => esc(f.code) + ' ' + pv(f.amount.toLocaleString('en-GB', { maximumFractionDigits: 2 }))).join(', ') + '</small>' : '') +
@@ -3585,7 +3599,10 @@
       call('apiBudgetSuggest', KEY, S.catsType, todayIso()).then(r => { S.sug = r; renderCatsSheet(); })
         .catch(err => { toast(errText(err), 'err'); renderCatsSheet(); });
     } else if (id === 'sugApply') {
-      catOp({ action: 'budgets', items: S.sug.items.map(x => ({ name: x.name, planned: x.suggested })) });
+      const ticked = $('catsBody').querySelectorAll('[data-sug]');
+      const items = S.sug.items.filter((x, i) => ticked[i].checked).map(x => ({ name: x.name, planned: x.suggested }));
+      if (!items.length) { toast('Tick at least one.', 'info'); return; }
+      catOp({ action: 'budgets', items: items });
     } else if (id === 'sugClear') { S.sug = null; renderCatsSheet(); }
   });
   $('morePriv').addEventListener('click', togglePriv);
