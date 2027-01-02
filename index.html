@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Expenses">
 <meta name="theme-color" content="#0f1117">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zvoXeXJoo+7sskSm53OYmA1zjZ7CoB6oDkLDCb7YWNY=' 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AuMdqNHlsTau3ECiNZsnhtdrf8K66E8qHwmljlqAH/k=' 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -751,20 +751,14 @@
   .cal button.d { background: color-mix(in srgb, var(--accent) calc(var(--h) * .5), var(--raise)); }
 
   /* v6.21: quicker, roomier, follows the iPhone's text size */
-  .pills { gap: 6px; }
-  .pill { flex: 1 1 28%; justify-content: center; height: auto; min-height: 36px; padding: 0 10px; }
-  .pill .tp { max-width: 100%; }
-  .seg button { padding: 9px 14px; }
-  .pad button { min-height: 36px; }
-  @media (min-height: 781px) and (max-height: 900px) {
-    .pad { gap: 6px; margin-top: 8px; }
-    .pad button { height: 42px; border-radius: 13px; font-size: 23px; }
-    .pad button .i { width: 23px; height: 23px; }
-    .submit { margin-top: 8px; height: 50px; }
-    body:has(#fx:not([hidden])) .pad button { height: 38px; }
-  }
-  @media (min-height: 901px) { .pad button { height: 50px; } .pad { gap: 8px; } .submit { height: 54px; } }
-  @media (max-height: 720px) { .pill { min-height: 32px; } }   /* small phones: keep the old, tighter rows */
+  /* Log keeps its v6.20 look. Only if it would run past the tab bar does fitLog() step the sizes down, and Log ignores the text size setting so it always fits */
+  body[data-tab="log"] .first { --ts: 1; }
+  html[data-fit] .pad { gap: var(--pg); margin-top: var(--pg); }
+  html[data-fit] .pad button { height: var(--kh); font-size: 21px; }
+  html[data-fit] .submit { margin-top: var(--pg); height: var(--sh); }
+  html[data-fit] .pill { height: var(--ph); }
+  html[data-fit] .amount { font-size: var(--af); }
+  html[data-fit] .amount .cur { font-size: calc(var(--af) * .52); vertical-align: calc(var(--af) * .34); }
   .recent-head { flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
   .recent-head h2 { flex: 1 1 100%; }
   .rh-btns { flex: 1 1 100%; }
@@ -1342,6 +1336,24 @@
     document.body.appendChild(l);
     return l;
   })();
+  // The whole Log screen must fit. If it runs past the tab bar (small phone, trip plus foreign currency), step the sizes down until it doesn't.
+  const FIT = [[34, 30, 44, 4, 50], [32, 28, 42, 3, 50], [30, 26, 40, 3, 42], [28, 24, 38, 2, 36], [26, 22, 36, 2, 32]];
+  function fitLog() {
+    if (document.body.dataset.tab !== 'log' || (document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName))) return;
+    const root = document.documentElement, sub = $('submit'), bar = $('tabbar');
+    const fits = () => sub.getBoundingClientRect().bottom + 6 <= bar.getBoundingClientRect().top;
+    root.removeAttribute('data-fit');
+    if (fits()) return;
+    root.setAttribute('data-fit', '1');
+    for (const l of FIT) {
+      root.style.setProperty('--kh', l[0] + 'px'); root.style.setProperty('--ph', l[1] + 'px'); root.style.setProperty('--sh', l[2] + 'px'); root.style.setProperty('--pg', l[3] + 'px'); root.style.setProperty('--af', l[4] + 'px');
+      if (fits()) return;
+    }
+  }
+  let fitQueued = false;
+  function queueFit() { if (fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fitLog(); }); }
+  window.addEventListener('resize', queueFit); window.addEventListener('pageshow', queueFit);
+  if (window.ResizeObserver) new ResizeObserver(queueFit).observe(document.querySelector('main .first'));
   function haptic(times) {
     try {
       hapticLabel.click();
@@ -1383,6 +1395,7 @@
   function renderAll() {
     S.v = view();
     renderHeader(); renderBudget(); renderPending(); renderSubsBar(); renderAmount(); renderCats(); renderPicks(); renderRecent(); renderSubmit();
+    queueFit();
   }
 
   function renderHeader() {
@@ -3626,7 +3639,7 @@
     if (t === 'insights') { if (!S.bd.open) openBd(); return; }
     if (S.bd.open) closeBd();
     document.body.dataset.tab = t;
-    window.scrollTo(0, 0);
+    window.scrollTo(0, 0); queueFit();
     markTab();
   }
   document.body.dataset.tab = 'log';

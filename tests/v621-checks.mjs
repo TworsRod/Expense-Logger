@@ -28,7 +28,7 @@ const bd = { id: 'm1', name: month, key, url: '', days: 31, start: 0, end: 0, ex
 const srv = http.createServer((q, r) => {
   const f = q.url === '/' ? (process.env.PAGE||'index.html') : q.url.slice(1).split('?')[0]; const p = path.join(root, f);
   if (!p.startsWith(root) || !fs.existsSync(p)) { r.writeHead(404); r.end(); return; }
-  r.writeHead(200, { 'Content-Type': f.endsWith('.html') ? 'text/html' : 'text/plain' }); r.end(fs.readFileSync(p));
+  r.writeHead(200, { 'Content-Type': f.endsWith('.html') ? 'text/html' : 'text/plain' }); r.end(f.endsWith('.html') && process.env.NOSAFE !== '1' ? fs.readFileSync(p, 'utf8').replaceAll('env(safe-area-inset-bottom)', '34px') : fs.readFileSync(p));
 });
 await new Promise(r => srv.listen(0, r)); const port = srv.address().port;
 const browser = await pw[engine].launch();
@@ -48,16 +48,23 @@ async function open(w, h, opt = {}) {
 }
 const room = page => page.evaluate(() => { const s = document.getElementById('submit').getBoundingClientRect(), t = document.getElementById('tabbar').getBoundingClientRect(); return { gap: Math.round(t.top - s.bottom), key: Math.round(document.querySelector('#pad button').getBoundingClientRect().height) }; });
 
-console.log('1. Log fits above the tab bar, keys as big as the screen allows');
-for (const [w, h, minKey] of [[390, 844, 40], [393, 852, 40], [430, 932, 46], [375, 667, 34]]) {
-  const small = h < 700;   // small phones already scrolled a little before v6.21; only keys are checked there
-  const { page, errs, ctx } = await open(w, h);
-  const a = await room(page);
-  ok((small || a.gap >= 0) && a.key >= minKey, `${w}x${h}: Add clears the tab bar (${a.gap}px) and keys are ${a.key}px`);
-  await page.evaluate(() => { const s = document.getElementById('cur'); s.value = 'VND'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await page.waitForTimeout(300);
-  const b = await room(page);
-  ok(small || b.gap >= 0 || await page.evaluate(() => document.getElementById('fx').hidden), `${w}x${h}: still clear with a foreign currency (${b.gap}px)`);
-  ok(errs.length === 0, `${w}x${h}: no script or CSP errors ${errs.join(' ')}`);
+console.log('1. Log fits above the tab bar at the heights a Home Screen app really gets (screen minus status bar and home bar)');
+// v6.21 first shipped after testing at 844 tall, but a Home Screen app on a 852pt iPhone only gets about 759: too tall, Log overran. Test the real sizes.
+for (const [w, h] of [[393, 759], [402, 778], [430, 835], [375, 647], [390, 744]]) {
+  for (const sc of ['plain', 'foreign currency', 'text 130%']) {
+    const { page, errs, ctx } = await open(w, h);
+    if (sc === 'foreign currency') { await page.evaluate(() => { const s = document.getElementById('cur'); s.value = 'VND'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await page.waitForTimeout(300); }
+    if (sc === 'text 130%') { await page.evaluate(() => document.documentElement.style.setProperty('--ts', '1.3')); await page.waitForTimeout(300); }
+    const a = await room(page);
+    ok(a.gap >= 0 || h < 700, `${w}x${h} ${sc}: Add clears the tab bar by ${a.gap}px, keys ${a.key}px`);
+    ok(a.key >= 26, `${w}x${h} ${sc}: keys still big enough`);
+    ok(errs.length === 0, `${w}x${h} ${sc}: no script or CSP errors ${errs.join(' ')}`);
+    await ctx.close();
+  }
+}
+{
+  const { page, ctx } = await open(393, 852);
+  ok((await room(page)).key === 36 || (await room(page)).key === 46, 'roomy phone keeps the v6.20 keys (36 or 46px)');
   await ctx.close();
 }
 
