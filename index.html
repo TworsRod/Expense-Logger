@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Expenses">
 <meta name="theme-color" content="#0f1117">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AuMdqNHlsTau3ECiNZsnhtdrf8K66E8qHwmljlqAH/k=' 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Wcxuhb6USm5/2asY0esVJCPf1OqmCl/iTwu9mRbydio=' 'sha256-olLi01gXypP4FZKIm4W5QZ4rcFmtdtEd9udw6Qsb8o4='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -2522,6 +2522,8 @@
       '<div><span>Income</span><b>' + money(inc.actual, true) + '</b><small>received</small></div>' +
       '<div><span>Balance</span><b>' + money(d.end, true) + '</b><small>from <span class="pv">' + money(d.start, true) + '</span></small></div></div></div>';
 
+    if (d.isCurrent) h += restCard(d, e, dayNow, left);
+
     // Trips and everyday: where the month's spending went (all of it still counts toward the budget)
     const ts = d.tripSplit;
     if (ts) {
@@ -2623,6 +2625,34 @@
     if (S.bd.err) h += '<p class="note" style="text-align:center">' + esc(S.bd.err) + '</p>';
     body.innerHTML = h;
     drawPace();
+  }
+
+  // v6.23: what's safe to spend after the subscriptions still to come, and where the month is heading (this month only, needs a budget)
+  function restMonth(d, e, dayNow, left) {
+    const st = S.state, sk = (st && subsSkip()[st.month]) || [];
+    const subs = st && st.month === d.name && st.subs ? st.subs : [];
+    const todo = subs.filter(x => x.status !== 'logged' && sk.indexOf(x.name + '|' + x.cat) < 0);
+    const pend = round2(todo.reduce((a, x) => a + x.amount, 0));
+    const paid = round2(subs.filter(x => x.status === 'logged').reduce((a, x) => a + x.amount, 0));
+    const dl = d.days - dayNow + 1;
+    // the run rate leaves out subscriptions already logged, so they aren't counted twice; shortcut: needs 4 days of data, one big one-off will skew it
+    const everyday = Math.max(0, e.actual - paid);
+    return { pend: pend, n: todo.length, dl: dl, safe: round2(left - pend),
+      end: dayNow >= 4 ? round2(everyday / dayNow * d.days + Math.min(paid, e.actual) + pend) : null };
+  }
+  function restCard(d, e, dayNow, left) {
+    if (!(e.planned > 0)) return '';
+    const r = restMonth(d, e, dayNow, left);
+    const safe = r.safe > 0
+      ? '<b>' + money(r.safe) + '</b><small>' + (r.dl === 1 ? 'for today' : pv(money(r.safe / r.dl)) + ' a day') + '</small>'
+      : '<b>' + money(0) + '</b><small class="up">' + (r.safe < 0 ? pv(money(-r.safe)) + ' over' : 'none left') + '</small>';
+    const end = r.end === null ? '<b>–</b><small>after day 3</small>'
+      : '<b>' + money(Math.round(r.end), true) + '</b><small class="' + (r.end > e.planned ? 'up' : 'down') + '">' +
+        pv(money(Math.round(Math.abs(e.planned - r.end)), true)) + (r.end > e.planned ? ' over' : ' under') + '</small>';
+    return '<div class="card bd-card" id="restCard"><div class="card-h"><h3>Rest of the month</h3></div>' +
+      '<div class="bd-stats" style="margin-top:2px;padding-top:0;border-top:0"><div><span>Safe to spend</span>' + safe + '</div>' +
+      '<div><span>Still to come</span><b>' + money(r.pend) + '</b><small>' + (r.n ? r.n + (r.n === 1 ? ' subscription' : ' subscriptions') : 'no subscriptions') + '</small></div>' +
+      '<div><span>Likely end</span>' + end + '</div></div></div>';
   }
 
   // v6.16: a month grid with the day's total in each square; tap a day with spending to see its entries
